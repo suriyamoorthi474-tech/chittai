@@ -1,0 +1,135 @@
+<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Customer overview</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--line:#e8ebf2;--text:#0f172a;--muted:#64748b;--brand:#4f46e5;--brand2:#6366f1;
+--ok-bg:#dcfce7;--ok:#166534;--bad-bg:#fee2e2;--bad:#991b1b;--warn-bg:#fef3c7;--warn:#92400e;--shadow:0 1px 2px rgba(15,23,42,.05),0 4px 16px rgba(15,23,42,.04)}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1020;--card:#131a2e;--line:#232c45;--text:#e5e9f5;--muted:#94a0bd;
+--ok-bg:#12351f;--ok:#86efac;--bad-bg:#3b1618;--bad:#fca5a5;--warn-bg:#3a2d0c;--warn:#fcd34d;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+a{color:var(--brand);text-decoration:none}a:hover{text-decoration:underline}
+small,.muted{color:var(--muted)}
+.top{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+.top .in{max-width:1180px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;margin-right:auto}
+.logo i{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--brand),#a78bfa);display:grid;place-items:center;color:#fff;font-style:normal;font-size:16px}
+.nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.nav a{padding:7px 12px;border-radius:8px;color:var(--text);font-size:14px}
+.nav a:hover,.nav a.on{background:var(--bg);text-decoration:none}
+.nav a.on{font-weight:600}
+main{max-width:1180px;margin:0 auto;padding:22px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0}
+.sub{margin:0 0 20px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px;box-shadow:var(--shadow)}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:18px}
+.stat{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
+.stat .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:#eef2ff;flex:none}
+.stat:nth-child(2) .ic{background:#dcfce7}.stat:nth-child(3) .ic{background:#fee2e2}
+.stat span{display:block;color:var(--muted);font-size:13px}
+.stat b{font-size:22px;line-height:1.2}
+input{font:inherit;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);min-width:0}
+input:focus{outline:2px solid var(--brand2);outline-offset:1px;background:var(--card)}
+button{font:inherit;font-weight:600;padding:8px 14px;border:0;border-radius:9px;background:var(--brand);color:#fff;cursor:pointer;transition:filter .15s}
+button:hover{filter:brightness(1.1)}
+button.sm{padding:7px 12px;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+form{margin:0}
+.msg{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:10px;margin-bottom:14px;background:var(--bad-bg);color:var(--bad);font-weight:500}
+.msg.ok{background:var(--ok-bg);color:var(--ok)}
+.msg button{margin-left:auto;background:none;color:inherit;padding:0 4px;font-size:18px}
+.scroll{overflow-x:auto;margin:0 -20px;padding:0 20px}
+table{border-collapse:collapse;width:100%}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+tbody tr:hover{background:color-mix(in srgb,var(--brand) 4%,transparent)}
+tr:last-child td{border-bottom:0}
+.who{display:flex;align-items:center;gap:12px}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--brand),#a78bfa);flex:none}
+.who b{display:block;line-height:1.2}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--ok-bg);color:var(--ok)}
+.tag::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.tag.off{background:var(--bad-bg);color:var(--bad)}
+.tag.warn{background:var(--warn-bg);color:var(--warn)}
+.num{font-variant-numeric:tabular-nums}
+.bar{height:6px;width:110px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;background:var(--brand2);border-radius:99px}
+.bar.full i{background:#dc2626}
+td input[type=date]{width:150px}td input[type=number]{width:105px}
+.dl{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--line);border-radius:9px;font-size:13px;font-weight:600;color:var(--text)}
+.dl:hover{background:var(--bg);text-decoration:none}
+.empty{text-align:center;padding:30px 10px;color:var(--muted)}
+.search{width:240px;max-width:100%}
+.note{margin:14px 0 0;font-size:13px;color:var(--muted)}
+.info{padding:12px 14px;border-radius:10px;background:var(--warn-bg);color:var(--warn);margin-bottom:14px;font-weight:500}
+</style>
+<body>
+<header class="top"><div class="in">
+<div class="logo"><i>🧾</i> Chittai Admin</div>
+<nav class="nav">
+<a href="/admin">Admin dashboard</a>
+<a href="/admin/customers" class="on">Customer overview</a>
+<a href="/">Bill reader</a>
+<form method="post" action="/logout"><button class="sm" style="background:transparent;color:inherit;border:1px solid var(--line)">Logout</button></form>
+</nav></div></header>
+
+<main>
+<h1>Customer overview</h1>
+<p class="sub">Usage, plan dates, bill limits and backups for every customer.</p>
+
+{% for kind, text in get_flashed_messages(with_categories=true) %}
+<div class="msg {{ kind }}"><span>{{ text }}</span><button type="button" onclick="this.parentNode.remove()" aria-label="Close">×</button></div>{% endfor %}
+{% if not separate %}<div class="info">Shared data mode: usage per customer is not available.</div>{% endif %}
+
+<div class="stats">
+<div class="stat"><div class="ic">👥</div><div><span>Customers</span><b>{{ rows|length }}</b></div></div>
+<div class="stat"><div class="ic">🧾</div><div><span>Bills saved this month</span><b class="num">{{ month_total }}</b></div></div>
+<div class="stat"><div class="ic">⛔</div><div><span>Blocked or plan ended</span><b>{{ off }}</b></div></div>
+</div>
+
+<section class="card">
+<div class="head">
+<h2>All customers</h2>
+{% if rows %}<input class="search" id="q" type="search" placeholder="Search name or username…" aria-label="Search customers">{% endif %}
+</div>
+{% if not rows %}<div class="empty">No customers yet. <a href="/admin">Create the first one</a>.</div>{% else %}
+<div class="scroll"><table id="tbl">
+<thead><tr><th>Customer</th><th>Status</th><th>Total bills</th><th>This month</th><th>Last bill</th><th>Last login</th>
+<th>Plan end date</th><th>Bills / month</th><th></th><th>Backup</th></tr></thead>
+<tbody>
+{% for u in rows %}<tr data-s="{{ ((u.name or '') ~ ' ' ~ u.username)|lower }}">
+<td><div class="who"><div class="av">{{ (u.name or u.username)[:1]|upper }}</div>
+<div><b>{{ u.name or u.username }}</b><small>{{ u.username }}</small></div></div></td>
+<td>{% if not u.active or u.expired %}<span class="tag off">{{ u.status }}</span>
+{% elif u.days_left is not none and u.days_left <= 7 %}<span class="tag warn">{{ u.status }}</span>
+{% else %}<span class="tag">{{ u.status }}</span>{% endif %}</td>
+<td class="num">{{ u.bills }}</td>
+<td class="num">{{ u.month }}{% if u.bill_limit %} <span class="muted">/ {{ u.bill_limit }}</span>
+<div class="bar {{ 'full' if u.month >= u.bill_limit else '' }}"><i style="width:{{ [ (u.month / u.bill_limit * 100)|round|int, 100 ]|min }}%"></i></div>{% endif %}</td>
+<td class="muted">{{ u.last or '-' }}</td><td class="muted">{{ u.last_login or '-' }}</td>
+<td colspan="3"><form method="post" action="/admin/{{ u.id }}/plan" class="row" style="flex-wrap:nowrap">
+<input type="date" name="expires" value="{{ u.expires or '' }}" aria-label="Plan end date">
+<input type="number" name="bill_limit" min="1" value="{{ u.bill_limit or '' }}" placeholder="no limit" aria-label="Bills per month">
+<button class="sm">Save</button></form></td>
+<td><a class="dl" href="/admin/{{ u.id }}/backup">⬇ Download</a></td></tr>{% endfor %}
+</tbody></table>
+<div class="empty" id="none" hidden>No match.</div></div>
+<p class="note">Empty plan end date = no end. After the end date the customer can view and download, but cannot save or change anything. Empty bill limit = unlimited.</p>
+{% endif %}
+</section>
+</main>
+
+<script>
+(function(){
+  var q=document.getElementById('q');
+  if(q)q.oninput=function(){
+    var v=q.value.trim().toLowerCase(),shown=0;
+    document.querySelectorAll('#tbl tbody tr').forEach(function(r){
+      var ok=!v||r.dataset.s.indexOf(v)>-1;r.hidden=!ok;if(ok)shown++;
+    });
+    document.getElementById('none').hidden=shown>0;
+  };
+})();
+</script>
+</body>

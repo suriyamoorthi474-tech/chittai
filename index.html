@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chittai</title>
+<style>
+  /* Carbon-copy bill book: indigo carbon ink, blue-grey paper, rubber stamps */
+  :root{--bg:#e8f1ee;--card:#fff;--line:#cfe0da;--ink:#10261f;--muted:#587068;--brand:#0f5c4a;--brand-d:#0a3f33;--mark:#ffcf3f;--warn:#fff4c2;--warn-line:#d79b00;--danger:#c4372b;--ok:#17714a;
+    --head:Bahnschrift,"Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+  body>div:first-child:not(.app){background:var(--brand-d)!important}
+  :focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+
+  /* book cover and index tabs */
+  .side{background:var(--brand);color:#fff;display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 28px;padding:16px max(24px,calc((100% - 1280px)/2)) 0;border-bottom:6px solid var(--mark)}
+  .brand{display:flex;align-items:center;gap:10px;font:700 22px/1 var(--head);padding-bottom:12px}
+  .brand i{font-style:normal;border:2px solid var(--mark);color:var(--mark);border-radius:6px;padding:5px 7px;font-size:17px;transform:rotate(-6deg)}
+  .brand span{white-space:nowrap}
+  .side nav{display:flex;flex-wrap:wrap;align-items:flex-end;gap:3px;flex:1;min-width:0}
+  .side nav select{margin:0 14px 8px 0;padding:8px 12px;border-radius:99px;border:0;font-weight:600;font-size:14px;font-family:inherit;background:#fff;color:var(--ink)}
+  .side nav button,.side nav a{border:0;border-radius:10px 10px 0 0;background:#ffffff1c;color:#fff;padding:10px 15px;font:600 15px var(--head);text-decoration:none;cursor:pointer;white-space:nowrap}
+  .side nav button:hover,.side nav a:hover{background:#ffffff38}
+  .side nav button.on{background:var(--mark);color:var(--ink)}
+  .side-foot{display:none}
+
+  .content{max-width:1280px;margin:0 auto;padding:26px 24px 40px;min-width:0}
+  .topbar h2{margin:0;font:700 34px/1.1 var(--head)}
+  .sub{color:var(--muted);margin:4px 0 18px}
+  #msg{min-height:24px;font-weight:600;margin:0 0 10px}
+  #msg.err{color:var(--danger)}
+
+  button,.btn{border:1.5px solid var(--brand);background:#fff;color:var(--brand);padding:8px 16px;border-radius:6px;cursor:pointer;font-weight:600;font-size:14px;font-family:inherit;text-decoration:none;display:inline-block}
+  button:hover,.btn:hover{background:#e6f2ee}
+  .primary{background:var(--brand);color:#fff;box-shadow:3px 3px 0 var(--mark)}
+  .primary:hover{background:var(--brand-d)}
+  button:disabled{opacity:.5;cursor:default}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:18px;margin-bottom:18px;min-width:0}
+  .card h3{margin:0 0 14px;font:700 18px var(--head);color:var(--ink)}
+
+  /* totals printed on one torn bill slip */
+  .kpis{display:flex;flex-wrap:wrap;background:#fff;padding:20px 8px 28px;margin-bottom:20px;
+    -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%;
+            mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%;
+    border-top:5px solid var(--brand)}
+  .kpi{flex:1 1 170px;margin:0;border:0;border-left:2px dashed var(--line);border-radius:0;padding:4px 18px}
+  .kpi:first-child{border-left:0;flex-grow:1.6}
+  .kpi .ic{display:none}
+  .kpi small{color:var(--muted);display:block;font-size:13px}
+  .kpi b{font:700 26px var(--head);display:block;margin-top:4px;overflow-wrap:anywhere}
+  .kpi:first-child b{font-size:40px;color:var(--brand)}
+
+  .grid2{display:grid;grid-template-columns:2fr 1fr;gap:18px}
+  .chart{width:100%;height:auto;display:block}
+  .chart .grid{stroke:var(--line);stroke-dasharray:2 4}
+  .chart .bar{fill:var(--brand)}
+  .chart .val{font-size:11px;fill:var(--ink);font-weight:600}
+  .chart .lbl{font-size:12px;fill:var(--muted)}
+  .donut{width:150px;height:150px;flex-shrink:0}
+  .donut .dval{font-size:16px;font-weight:700;fill:var(--ink)}
+  .donut .lbl{font-size:11px;fill:var(--muted)}
+  .donutwrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:center}
+  .legend div{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+  .legend i{width:12px;height:12px;display:inline-block}
+  .vrow{display:grid;grid-template-columns:130px 1fr 90px;gap:10px;align-items:center;margin:12px 0;font-size:14px}
+  .vrow span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vrow .track{background:var(--bg);height:12px;overflow:hidden}
+  .vrow .fill{background:var(--brand);height:100%}
+  .vrow b{text-align:right}
+  .empty{text-align:center;padding:40px 10px;color:var(--muted)}
+  .empty big{display:block;font-size:40px}
+
+  /* ruled ledger tables */
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  th{font:600 14px var(--head);color:var(--brand);border-bottom:3px double var(--brand)}
+  th,td{padding:9px 8px;text-align:left;white-space:nowrap}
+  td{border-bottom:1px solid var(--line)}
+  tbody tr:hover{background:#f1f8f5}
+  td.r,th.r{text-align:right}
+  td input{width:100%;min-width:95px;padding:8px;border:1px solid var(--line);border-radius:4px;font:inherit;background:#fff;color:inherit}
+  td input:focus{outline:3px solid var(--mark);border-color:var(--brand)}
+  td input.warn{background:var(--warn);border-color:var(--warn-line)}
+  td input[data-k=vendor],td input[data-k=gstin]{min-width:180px}
+  td input[data-k=date]{min-width:140px}
+  td input[data-k=category]{min-width:160px}
+  td.num input{text-align:right}
+  .del{color:var(--danger);border-color:var(--danger);padding:6px 10px}
+  td input.bad{background:#fdecea;border-color:var(--danger)}
+  .st{display:inline-block;margin:2px;font-size:12px;font-weight:700;padding:2px 8px;border:2px solid;border-radius:4px;transform:rotate(-2deg)}
+  .st.ok{color:var(--ok)}
+  .st.bad{color:var(--danger)}
+  .st.dup{color:#a04a00}
+  tr.cur{background:#fff6cf}
+
+  .checkgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+  .preview{position:sticky;top:12px;border:1px solid var(--line);padding:10px;background:var(--bg);max-height:80vh;overflow:auto;text-align:center}
+  .preview img{max-width:100%;cursor:zoom-in}
+  .preview img.zoom{max-width:none;width:180%;cursor:zoom-out}
+  .preview small{color:var(--muted)}
+  .search{width:100%;max-width:340px;padding:10px 12px;border:1.5px solid var(--line);border-radius:6px;font:inherit;margin-bottom:12px}
+  .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .filters input{padding:8px;border:1.5px solid var(--line);border-radius:6px;font:inherit}
+
+  .drop{display:block;border:2px dashed var(--brand);padding:44px 16px;text-align:center;cursor:pointer;background:#f1f8f5}
+  .drop.over,.drop:hover{background:var(--warn)}
+  .drop big{display:block;font-size:36px}
+  .drop span{color:var(--muted)}
+  .actions{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}
+  .hint{color:var(--muted);font-size:13px;margin:0 0 10px}
+  .hint i{display:inline-block;width:12px;height:12px;background:var(--warn);border:1px solid var(--warn-line);vertical-align:-1px}
+  pre{white-space:pre-wrap;font-size:12px;background:var(--bg);padding:10px}
+  .tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+  .tgrid label{font-size:13px;color:var(--muted)}
+  .tgrid input{display:block;width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:4px;font:inherit}
+  .langrow{margin-bottom:12px}
+  .langrow select{padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;font:inherit}
+  .pwform{max-width:380px}
+  .pwform label{display:block;font-size:13px;color:var(--muted);margin-bottom:12px}
+  .pwform input{display:block;width:100%;margin-top:4px;padding:10px;border:1.5px solid var(--line);border-radius:6px;font:inherit}
+  [hidden]{display:none!important}
+  dialog{border:0;border-top:6px solid var(--brand);padding:20px;width:min(900px,95vw);color:var(--ink)}
+  dialog::backdrop{background:rgba(23,32,74,.6)}
+  #itemBody input[data-k=name]{min-width:200px}
+
+  @media (max-width:1100px){.checkgrid{grid-template-columns:1fr}.preview{position:static}}
+  @media (max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:760px){
+    .side{padding:12px 12px 0}
+    .side nav{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto}
+    .side nav select{margin-right:6px}
+    .content{padding:16px 12px}
+    .topbar h2{font-size:28px}
+    .kpi,.kpi:first-child{flex-basis:100%;border-left:0;padding:8px 14px}
+    .vrow{grid-template-columns:90px 1fr 80px}
+  }
+  /* motion: the totals slip prints out, bars grow, screens slide in */
+  @media (prefers-reduced-motion:no-preference){
+    @keyframes rise{from{opacity:0;transform:translateY(14px)}}
+    @keyframes print{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+    @keyframes stamp{from{opacity:0;transform:scale(2.2) rotate(-25deg)}}
+    @keyframes growY{from{transform:scaleY(0)}}
+    @keyframes growX{from{transform:scaleX(0)}}
+    @keyframes spinIn{from{opacity:0;transform:rotate(-120deg) scale(.7)}}
+    @keyframes bob{50%{transform:translateY(-9px)}}
+    .brand i{animation:stamp .5s cubic-bezier(.3,1.4,.6,1) both}
+    .content>section,.topbar h2{animation:rise .35s ease-out}
+    .kpis{animation:print .8s steps(14)}
+    .grid2>.card{animation:rise .45s ease-out .15s backwards}
+    .chart .bar{transform-box:fill-box;transform-origin:bottom;animation:growY .7s cubic-bezier(.2,.8,.2,1) backwards}
+    .chart .bar:nth-of-type(2){animation-delay:.06s}
+    .chart .bar:nth-of-type(3){animation-delay:.12s}
+    .chart .bar:nth-of-type(4){animation-delay:.18s}
+    .chart .bar:nth-of-type(5){animation-delay:.24s}
+    .chart .bar:nth-of-type(6){animation-delay:.3s}
+    .vrow .fill{transform-origin:left;animation:growX .8s cubic-bezier(.2,.8,.2,1) backwards}
+    .donut{animation:spinIn .7s ease-out}
+    #editBody tr{animation:rise .3s ease-out}
+    dialog[open]{animation:rise .25s ease-out}
+    .drop big{transition:transform .2s}
+    .drop:hover big,.drop.over big{animation:bob .8s ease-in-out infinite}
+    button,.btn,.side nav a{transition:transform .12s,background-color .15s,box-shadow .12s}
+    .side nav button:not(.on):hover,.side nav a:hover{transform:translateY(-3px)}
+    button:not(:disabled):active,.btn:active{transform:translate(2px,2px)}
+    .primary:active{box-shadow:1px 1px 0 var(--mark)}
+  }
+
+  /* green + yellow shop-app look */
+  .card{border-radius:18px}
+  button,.btn{border-radius:99px}
+  .primary{box-shadow:0 3px 0 #c99b12}
+  .side{border-bottom-width:5px}
+  input,select{border-radius:10px}
+
+  /* home screen */
+  #v-home{background:var(--brand);border-radius:28px;padding:26px 22px 30px;color:#fff}
+  .hello{font:700 30px/1.15 var(--head);margin:0 0 18px}
+  .scan{display:block;width:100%;background:var(--mark);color:var(--ink);border:0;border-radius:28px;padding:28px 16px;font:700 26px var(--head);box-shadow:0 8px 0 #c99b12;margin-bottom:26px}
+  .scan:hover{background:#ffd75c}
+  .scan:active{box-shadow:0 3px 0 #c99b12!important;transform:translateY(5px)!important}
+  .scan big{display:block;font-size:44px}
+  .scan small{display:block;font:400 14px "Segoe UI",system-ui,sans-serif;margin-top:4px}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:26px}
+  .tile{background:#fff;color:var(--ink);border:0;border-radius:20px;padding:18px 8px;text-align:center;font:600 16px var(--head);text-decoration:none;cursor:pointer;display:block}
+  .tile:hover{background:#f1f8f5}
+  .tile big{display:block;font-size:30px;margin-bottom:4px}
+  #v-home h3{color:#fff;font:700 19px var(--head);margin:0 0 10px}
+  .todo{background:#fff;color:var(--ink);border-radius:22px;padding:4px 18px}
+  .todo .row{display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+  .todo .row:last-child{border:0}
+  .todo .row>div{flex:1;min-width:0}
+  .todo b{display:block}.todo small{color:var(--muted)}
+  .todo .btn,.todo button{background:var(--brand);color:#fff;border:0;padding:8px 20px;font-weight:600}
+  .todo .btn:hover,.todo button:hover{background:var(--brand-d)}
+  #tabbar,#moreSheet{display:none}
+  @media (max-width:760px){
+    .side{display:none}
+    .content{padding:14px 12px 96px}
+    #v-home{padding:20px 16px 24px;border-radius:24px}
+    .tiles{grid-template-columns:1fr 1fr}
+    .scan{padding:24px 12px}
+    #tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--line)}
+    #tabbar button,#tabbar a{flex:1;border:0;border-radius:0;background:none;color:var(--muted);padding:8px 0 10px;font:600 12px "Segoe UI",system-ui,sans-serif;text-align:center;text-decoration:none;box-shadow:none}
+    #tabbar big{display:block;font-size:22px}
+    #tabbar .on{color:var(--brand)}
+    #moreSheet{display:flex;position:fixed;inset:0;z-index:60;background:rgba(10,63,51,.6);align-items:flex-end}
+    #moreSheet[hidden]{display:none}
+    #moreSheet>div{background:#fff;width:100%;border-radius:24px 24px 0 0;padding:18px 18px 90px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    #moreSheet .btn,#moreSheet button{text-align:center;padding:14px 8px}
+  }
+  @media (prefers-reduced-motion:no-preference){
+    .tile{animation:rise .4s ease-out backwards}
+    .tile:nth-child(2){animation-delay:.06s}.tile:nth-child(3){animation-delay:.12s}.tile:nth-child(4){animation-delay:.18s}
+    .scan{animation:rise .4s ease-out backwards}
+    .todo .row{animation:rise .35s ease-out .2s backwards}
+  }
+  #auBody td:last-child{white-space:normal;min-width:260px}
+  #auBody td:nth-child(3){font-weight:600}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><i>₹</i><span>Chittai</span></div>
+    <nav>
+      <select id="kind" style="margin:0 0 10px;padding:9px;border-radius:8px;border:0;font:inherit">
+        <option value="purchase">Purchase</option>
+        <option value="sales">Sales</option>
+      </select>
+      <button data-view="home" class="on">Home</button>
+      <button data-view="dash">Charts</button>
+      <button data-view="read">Scan bill</button>
+      <button data-view="saved">Saved bills</button>
+      <button data-view="recon" id="navRecon">GST reconcile</button>
+      <button data-view="items">Item reports</button>
+      <button data-view="gst">GST report</button>
+      <button data-view="audit">Activity log</button>
+      <button data-view="pass">Change password</button>
+      <a href="/payables" id="navPay">Payables</a>
+      <a href="/ledger" id="navLedger">Vendor ledger</a>
+    </nav>
+    <div class="side-foot">Free OCR · Tesseract<br>No AI API</div>
+  </aside>
+
+  <div class="content">
+    <div class="topbar"><h2 id="title">Dashboard</h2></div>
+    <p class="sub" id="sub"></p>
+    <p id="msg" role="status"></p>
+
+    <!-- HOME -->
+    <section id="v-home" hidden>
+      <p class="hello">Vanakkam! Enna pannanum?</p>
+      <button class="scan" id="homeScan"><big>📷</big>Bill scan pannu<small>Photo edunga, illa PDF podunga</small></button>
+      <div class="tiles">
+        <button class="tile" data-go="saved"><big>🗂️</big>Bills paaru</button>
+        <a class="tile" id="homePay" href="/payables"><big>💳</big>Payment podu</a>
+        <button class="tile" id="homeRecon" data-go="recon"><big>🔍</big>GST check</button>
+        <button class="tile" id="homeTally"><big>📤</big>Tally / Excel</button>
+      </div>
+      <h3>Innaikku gavanikka vendiyadhu</h3>
+      <div class="todo" id="todo"></div>
+    </section>
+
+    <!-- DASHBOARD -->
+    <section id="v-dash">
+      <div id="dashEmpty" class="card empty" hidden>
+        <big>📭</big>
+        <p>No bills saved yet. Read and save a bill to see your dashboard.</p>
+        <button class="primary" id="goRead">📷 Read a bill</button>
+      </div>
+      <div id="dashBody" hidden>
+        <div class="kpis">
+          <div class="card kpi"><div class="ic" style="background:#ccfbf1">💰</div><div><small>Total amount</small><b id="kTotal"></b></div></div>
+          <div class="card kpi"><div class="ic" style="background:#e0e7ff">🏛️</div><div><small id="kGstL">Total GST</small><b id="kGst"></b></div></div>
+          <div class="card kpi"><div class="ic" style="background:#fef3c7">🧾</div><div><small>Bills saved</small><b id="kCount"></b></div></div>
+          <div class="card kpi"><div class="ic" style="background:#fce7f3">📈</div><div><small>Average bill</small><b id="kAvg"></b></div></div>
+          <div class="card kpi"><div class="ic" style="background:#dcfce7">⚖️</div><div><small>Net GST payable (sales − purchase)</small><b id="kNet"></b></div></div>
+        </div>
+        <div class="grid2">
+          <div class="card"><h3>Monthly spend (last 6 months)</h3><div id="chMonthly"></div></div>
+          <div class="card"><h3>GST split</h3><div id="chGst" class="donutwrap"></div></div>
+        </div>
+        <div class="grid2">
+          <div class="card"><h3>Top vendors</h3><div id="chVendors"></div></div>
+          <div class="card"><h3>Recent bills</h3><div class="scroll"><table><thead id="recHead"></thead><tbody id="recBody"></tbody></table></div></div>
+        </div>
+        <div class="card"><h3>Spend by category</h3><div id="chCats"></div></div>
+        <div class="card"><h3>Monthly GST summary</h3><div class="scroll"><table><thead id="gsHead"></thead><tbody id="gsBody"></tbody></table></div></div>
+      </div>
+    </section>
+
+    <datalist id="yesno"><option>Yes</option><option>No</option></datalist>
+    <datalist id="cats"><option>Purchase</option><option>Rent</option><option>Fuel</option><option>Electricity</option><option>Repairs &amp; Maintenance</option><option>Transport</option><option>Salary</option><option>Office Expenses</option><option>Telephone &amp; Internet</option><option>Food &amp; Refreshments</option><option>Professional Fees</option><option>Other</option></datalist>
+    <!-- READ -->
+    <section id="v-read" hidden>
+      <div class="card">
+        <div class="langrow"><label for="lang"><b>Bill language:</b></label> <select id="lang"><option value="eng">English</option><option value="eng+tam">Tamil + English</option><option value="tam">Tamil only</option></select>
+          &nbsp; <label for="docType"><b>Type:</b></label> <select id="docType"><option value="bill">Bill</option><option value="return">Return</option></select></div>
+        <p class="hint" id="docHint" hidden>Enter the amounts as printed on the credit / debit note. They are saved with a minus sign, so sales or purchases and GST go down.</p>
+        <label class="drop" id="drop" for="files">
+          <big>📤</big>
+          <b>Click to choose bills</b> <span>or drag &amp; drop here (jpg / png / pdf)</span>
+        </label>
+        <input type="file" id="files" accept=".jpg,.jpeg,.png,.pdf" multiple hidden>
+      </div>
+      <div class="card" id="checkCard" hidden>
+        <h3>Check &amp; correct</h3>
+        <p class="hint"><i></i> Amber box = empty, fill if needed.</p>
+        <div class="checkgrid"><div class="scroll"><table><thead id="editHead"></thead><tbody id="editBody"></tbody></table></div><aside class="preview"><small id="pnote">Click a row to see its bill</small><img id="pimg" alt="Bill preview" hidden><iframe id="ppdf" title="Bill PDF preview" style="width:100%;height:70vh;border:0" hidden></iframe></aside></div>
+        <div class="actions">
+          <button id="addRow">+ Row</button>
+          <button id="save" class="primary">✅ Save all</button>
+        </div>
+        <details style="margin-top:14px"><summary>View OCR text (debug)</summary><div id="debug"></div></details>
+      </div>
+    </section>
+
+    <!-- RECON -->
+    <section id="v-recon" hidden>
+      <div class="card">
+        <p class="hint">Download GSTR-2B (Excel) from the GST portal and upload it. Pick the same month so only that month's bills are compared.</p>
+        <div class="tgrid">
+          <label>Month (optional)<input type="month" id="rMonth"></label>
+          <label>GSTR-2B Excel / CSV<input type="file" id="rFile" accept=".xlsx,.xls,.csv"></label>
+        </div>
+        <div class="actions"><button class="primary" id="rGo">🔍 Reconcile</button><button id="rCsv" hidden>⬇️ Download report (CSV)</button></div>
+      </div>
+      <div id="rOut"></div>
+    </section>
+
+    <!-- ITEM REPORTS -->
+    <section id="v-items" hidden>
+      <div class="card">
+        <h3>Rate history</h3>
+        <input class="search" id="rateQ" placeholder="Item name, e.g. art paper">
+        <button id="rateGo" class="primary">Search</button>
+        <p class="hint" id="rateNote"></p>
+        <div class="scroll"><table><thead id="rateHead"></thead><tbody id="rateBody"></tbody></table></div>
+      </div>
+      <div class="card">
+        <h3>Item summary</h3>
+        <p class="hint" id="sumNote"></p>
+        <div class="scroll"><table><thead id="sumHead"></thead><tbody id="sumBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- PASSWORD -->
+    <section id="v-pass" hidden>
+      <form class="card pwform" id="pwForm">
+        <label>Current password<input type="password" id="pwCur" autocomplete="current-password" required></label>
+        <label>New password (at least 8 characters)<input type="password" id="pwNew" autocomplete="new-password" minlength="8" required></label>
+        <label>Repeat new password<input type="password" id="pwRep" autocomplete="new-password" required></label>
+        <button class="primary" id="pwGo">Change password</button>
+      </form>
+    </section>
+
+    <!-- GST REPORT -->
+    <section id="v-gst" hidden>
+      <div class="card">
+        <div class="filters"><label>Month <input type="month" id="gMonth"></label><button class="primary" id="gGo">Show report</button><a class="btn" id="gXls" href="#" hidden>⬇️ Excel</a></div>
+        <ul class="hint" id="gWarn"></ul>
+      </div>
+      <div id="gOut" hidden>
+        <div class="card"><h3>GSTR-1: sales</h3><div class="scroll"><table><thead id="g1Head"></thead><tbody id="g1Body"></tbody></table></div></div>
+        <div class="card"><h3>Rate wise sales (worked out from bill totals)</h3><div class="scroll"><table><thead id="g2Head"></thead><tbody id="g2Body"></tbody></table></div></div>
+        <div class="card"><h3>GSTR-3B: tax to pay</h3><div class="scroll"><table><thead id="g3Head"></thead><tbody id="g3Body"></tbody></table></div>
+          <p class="hint">Input tax is taken from your purchase bills, not from GSTR-2B. Run GST reconcile first and fix missing bills. The order in which tax credit is set off is not applied here. Check with your CA before filing.</p></div>
+      </div>
+    </section>
+
+    <!-- ACTIVITY LOG -->
+    <section id="v-audit" hidden>
+      <div class="card"><p class="hint" id="auNote"></p><div class="scroll"><table><thead id="auHead"></thead><tbody id="auBody"></tbody></table></div></div>
+    </section>
+
+    <!-- SAVED -->
+    <section id="v-saved" hidden>
+      <div class="card">
+        <input class="search" id="search" placeholder="🔍 Search vendor, GSTIN, bill or LR no">
+        <div class="filters">
+          <label>From <input type="date" id="fFrom"></label>
+          <label>To <input type="date" id="fTo"></label>
+          <button id="fClear">Clear</button>
+          <b id="fSum"></b>
+        </div>
+        <div class="scroll"><table><thead id="savedHead"></thead><tbody id="savedBody"></tbody></table></div>
+        <div class="actions"><a class="btn primary" id="xlsLink" href="/api/excel">⬇️ Excel download</a>
+        <button id="tallyToggle">📤 Tally XML export</button>
+        <a class="btn" href="/api/backup">💾 Backup (data + photos)</a>
+        <button id="restoreBtn">♻️ Restore backup</button><input type="file" id="restoreFile" accept=".db,.zip" hidden></div>
+      <div id="tallyBox" class="card" style="margin:14px 0 0" hidden>
+        <h3 id="tallyTitle">Tally purchase vouchers (XML)</h3>
+        <p class="hint">Ledger names must match your Tally company. Test on a dummy company first.</p>
+        <div class="tgrid">
+          <label><span id="tPurL">Purchase ledger</span><input id="tPur" value="Purchase"></label>
+          <label>CGST ledger<input id="tCgst" value="Input CGST"></label>
+          <label>SGST ledger<input id="tSgst" value="Input SGST"></label>
+          <label>IGST ledger<input id="tIgst" value="Input IGST"></label>
+        </div>
+        <label style="display:block;margin:10px 0"><input type="checkbox" id="tMast" checked> Also create missing ledgers (parties, sales/purchase, GST)</label>
+        <label style="display:block;margin:10px 0"><input type="checkbox" id="tAll"> Include already exported bills</label>
+        <button id="tallyGo" class="primary">⬇️ Download XML</button>
+      </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<nav id="tabbar" aria-label="Main menu">
+  <button data-go="home"><big>🏠</big>Home</button>
+  <button data-go="saved"><big>🗂️</big>Bills</button>
+  <button data-go="read"><big>📷</big>Scan</button>
+  <a id="tabPay" href="/payables"><big>💳</big>Payment</a>
+  <button id="moreBtn"><big>☰</big>More</button>
+</nav>
+<div id="moreSheet" hidden><div>
+  <button data-go="dash">📊 Charts</button>
+  <button data-go="recon" id="moreRecon">🔍 GST reconcile</button>
+  <button data-go="items">📦 Item reports</button>
+  <a class="btn" id="moreLedger" href="/ledger">📒 Vendor ledger</a>
+  <button data-go="gst">🧾 GST report</button>
+  <button data-go="audit">📝 Activity log</button>
+  <button data-go="pass">🔑 Change password</button>
+  <button id="moreKind">Switch to Sales</button>
+</div></div>
+
+<dialog id="itemDlg">
+  <h3 style="margin-top:0">Items</h3>
+  <div class="scroll"><table><thead id="itemHead"></thead><tbody id="itemBody"></tbody></table></div>
+  <p id="itemSum" class="hint"></p>
+  <p id="itemErr" role="alert" style="color:var(--danger)"></p>
+  <div class="actions"><button id="itemAdd">+ Item</button><button id="itemOk" class="primary">Done</button><button id="itemNo">Cancel</button></div>
+</dialog>
+
+<script>
+const COLS = ["vendor","category","gstin","bill_no","date","cgst","sgst","igst","gst_total","total","transport","lr_no","lr_date","freight","received","received_date"];
+const NUM = new Set(["cgst","sgst","igst","gst_total","total","freight"]);
+const DATES = new Set(["date","lr_date","received_date"]);
+const OPTIONAL = new Set(["transport","lr_no","lr_date","freight","received","received_date"]);
+const LABEL = {vendor:"Vendor",category:"Category",gstin:"GSTIN",bill_no:"Bill no",date:"Date",cgst:"CGST",sgst:"SGST",igst:"IGST",gst_total:"GST total",total:"Total",transport:"Transport",lr_no:"LR no",lr_date:"LR date",freight:"Freight",received:"Received",received_date:"Received date"};
+const TITLES = {home:["Home",""],dash:["Charts","Totals and charts of your saved bills"],read:["Read bill","Upload bill photos or PDFs, check them, then save"],saved:["Saved bills","Search, review and export your bills"],recon:["GST reconcile","Match your bills with GSTR-2B from the GST portal"],items:["Item reports","Compare rates and totals of purchased items"],pass:["Change password","Set a new password for your login"],gst:["GST report","Month-end GSTR-1 and GSTR-3B summary"],audit:["Activity log","Who changed what, and when"]};
+const $ = id => document.getElementById(id);
+let KIND = "purchase";   // "purchase" or "sales"
+try { KIND = localStorage.getItem("kind") === "sales" ? "sales" : "purchase"; } catch (e) {}
+const el = (tag, text) => { const e = document.createElement(tag); if (text != null) e.textContent = text; return e; };
+const say = (t, err = false) => { $("msg").textContent = t; $("msg").classList.toggle("err", err); };
+const money = n => "₹" + Number(n || 0).toLocaleString("en-IN", {minimumFractionDigits:2, maximumFractionDigits:2});
+const short = n => "₹" + (n >= 1e7 ? (n/1e7).toFixed(1) + "Cr" : n >= 1e5 ? (n/1e5).toFixed(1) + "L" : n >= 1e3 ? (n/1e3).toFixed(1) + "K" : Math.round(n));
+
+/* ---------- date helpers ---------- */
+const MONTHS = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+
+function toISO(d, m, y) {
+  d = +d; m = +m; y = +y;
+  if (y < 100) y += 2000;
+  if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return "";
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+function parseDate(s) {
+  if (!s) return "";
+  s = String(s).trim();
+  let m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return toISO(m[3], m[2], m[1]);
+  m = s.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4}|\d{2})(?!\d)/);
+  if (m) return toISO(m[1], m[2], m[3]);
+  m = s.match(/(\d{1,2})[\s\-]*([A-Za-z]{3})[a-z]*[\s\-,.]*(\d{4}|\d{2})(?!\d)/);
+  if (m && MONTHS[m[2].toLowerCase()]) return toISO(m[1], MONTHS[m[2].toLowerCase()], m[3]);
+  return "";
+}
+
+function findDate(text) {
+  if (!text) return "";
+  for (const line of text.split(/\r?\n/)) {
+    if (/date|dated|dt[:.]/i.test(line)) { const d = parseDate(line); if (d) return d; }
+  }
+  return parseDate(text);
+}
+
+/* ---------- generic helpers ---------- */
+function header(target, names, rightFrom = -1) {
+  const tr = el("tr");
+  names.forEach((n, i) => { const th = el("th", n); if (rightFrom >= 0 && i >= rightFrom && n) th.className = "r"; tr.append(th); });
+  target.replaceChildren(tr);
+}
+
+function removeButton(onClick) {
+  const td = el("td"), b = el("button", "✕");
+  b.className = "del"; b.title = "Delete"; b.onclick = onClick; td.append(b);
+  return td;
+}
+
+async function api(url, options) {
+  const res = await fetch(url, options);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(body.error || "Error " + res.status), {status: res.status, body});
+  return body;
+}
+
+/* ---------- item lines ---------- */
+const ICOLS = [["name","Item"],["hsn","HSN"],["qty","Qty"],["unit","Unit"],["rate","Rate"],["amount","Amount"]];
+let itemDone = null;
+
+function itemSum() {
+  const total = [...$("itemBody").rows].reduce((a, tr) => a + (toN(tr.querySelector("[data-k=amount]").value) || 0), 0);
+  $("itemSum").textContent = "Items total (as entered): " + money(total);
+}
+
+function itemRow(it = {}) {
+  const tr = el("tr");
+  ICOLS.forEach(([k, label]) => {
+    const td = el("td"), i = el("input");
+    i.dataset.k = k; i.value = it[k] ?? ""; i.setAttribute("aria-label", label);
+    i.oninput = () => {
+      if (k === "qty" || k === "rate") {
+        const q = toN(tr.querySelector("[data-k=qty]").value), r = toN(tr.querySelector("[data-k=rate]").value);
+        if (q != null && r != null) tr.querySelector("[data-k=amount]").value = (q * r).toFixed(2);
+      }
+      itemSum();
+    };
+    td.append(i); tr.append(td);
+  });
+  tr.append(removeButton(() => { tr.remove(); itemSum(); }));
+  $("itemBody").append(tr);
+}
+
+/* onDone gets the edited list; if it throws, the box stays open */
+function openItems(items, onDone) {
+  $("itemBody").replaceChildren();
+  $("itemErr").textContent = "";
+  items.forEach(itemRow);
+  itemSum();
+  itemDone = onDone;
+  $("itemDlg").showModal();
+}
+$("itemAdd").onclick = () => itemRow();
+$("itemNo").onclick = () => $("itemDlg").close();
+$("itemOk").onclick = async () => {
+  const list = [...$("itemBody").rows].map(tr =>
+    Object.fromEntries([...tr.querySelectorAll("input")].map(i => [i.dataset.k, i.value.trim()])));
+  const named = list.filter(it => it.name);
+  if (list.some(it => !it.name && Object.values(it).some(Boolean))) { $("itemErr").textContent = "Enter the item name"; return; }
+  if (named.some(it => ["qty","rate","amount"].some(k => it[k] && !/^[\d,]*\.?\d+$/.test(it[k])))) { $("itemErr").textContent = "Qty, rate and amount must be numbers"; return; }
+  try { await itemDone(named); $("itemDlg").close(); }
+  catch (err) { $("itemErr").textContent = err.message; }
+};
+
+/* ---------- read bill ---------- */
+function showPreview(tr) {
+  document.querySelectorAll("#editBody tr.cur").forEach(r => r.classList.remove("cur"));
+  tr.classList.add("cur");
+  const url = PREVIEWS[tr.dataset.file], img = $("pimg");
+  const pdf = /\.pdf$/i.test(tr.dataset.file), frame = $("ppdf");
+  img.hidden = !url || pdf; frame.hidden = !url || !pdf; $("pnote").hidden = !!url;
+  if (url && pdf) { if (frame.getAttribute("src") !== url) frame.src = url; }
+  else if (url) { img.src = url; img.classList.remove("zoom"); }
+}
+$("pimg").onclick = () => $("pimg").classList.toggle("zoom");
+
+function addRow(file = "", data = {}, text = "", items = []) {
+  const tr = el("tr");
+  tr.dataset.file = file;
+  tr.addEventListener("focusin", () => showPreview(tr));
+  tr.append(el("td", file));
+  const row = {...data};
+  row.date = parseDate(row.date) || findDate(text);
+  COLS.forEach(k => {
+    const td = el("td"), input = el("input");
+    if (NUM.has(k)) td.className = "num";
+    input.dataset.k = k;
+    input.type = DATES.has(k) ? "date" : "text";
+    if (k === "category") input.setAttribute("list", "cats");
+    if (k === "received") input.setAttribute("list", "yesno");
+    input.value = row[k] ?? "";
+    input.setAttribute("aria-label", k);
+    // customer GSTIN is optional for sales (B2C)
+    const mark = () => input.classList.toggle("warn", !(OPTIONAL.has(k) || (KIND === "sales" && k === "gstin")) && !input.value.trim());
+    input.addEventListener("input", () => { mark(); refreshStatus(); });
+    mark();
+    td.append(input); tr.append(td);
+  });
+  tr.items = items;
+  const itd = el("td"), ib = el("button");
+  const count = () => ib.textContent = `📦 ${tr.items.length}`;
+  ib.title = "View / edit items"; count();
+  ib.onclick = () => openItems(tr.items, list => { tr.items = list; count(); });
+  itd.append(ib); tr.append(itd);
+  const st = el("td"); st.className = "status"; tr.append(st);
+  tr.append(removeButton(() => { tr.remove(); refreshStatus(); }));
+  $("editBody").append(tr);
+  $("checkCard").hidden = false;
+  refreshStatus();
+}
+
+/* ---------- validation: GSTIN + duplicates ---------- */
+const GST_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+let EXISTING = [];
+const billKey = (g, n) => String(g || "").trim().toUpperCase() + "|" + String(n || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^0+/, "");
+const finYear = s => { const d = parseDate(s); return d ? +d.slice(0, 4) - (+d.slice(5, 7) < 4 ? 1 : 0) : null; };
+const sameBill = (a, b) => a.key === b.key && !(a.fy && b.fy && a.fy !== b.fy);
+const billId = r => ({key: billKey(r.gstin, r.bill_no), fy: finYear(r.date)});
+
+function gstinProblem(g) {
+  g = String(g || "").trim().toUpperCase();
+  if (!g) return "";
+  if (!/^(0[1-9]|[12]\d|3[0-8])[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g)) return "GSTIN format wrong";
+  let sum = 0;
+  for (let i = 0; i < 14; i++) {
+    const p = GST_CHARS.indexOf(g[i]) * (i % 2 ? 2 : 1);
+    sum += Math.floor(p / 36) + (p % 36);
+  }
+  return GST_CHARS[(36 - sum % 36) % 36] === g[14] ? "" : "GSTIN check digit wrong";
+}
+
+async function loadExisting() {
+  try {
+    const d = await api("/api/bills?kind=" + KIND);
+    EXISTING = d.rows.filter(r => r.gstin && r.bill_no).map(billId);
+  } catch (e) { /* ignore */ }
+}
+
+const toN = x => { const n = parseFloat(String(x ?? "").replace(/[₹,\s]/g, "")); return isNaN(n) ? null : n; };
+function mathProblems(v) {
+  const c = toN(v.cgst), s = toN(v.sgst), i = toN(v.igst), g = toN(v.gst_total), t = toN(v.total), out = [];
+  if (c != null && s != null && Math.abs(c - s) > 0.011) out.push("CGST and SGST differ");
+  if (i && (c || s)) out.push("IGST with CGST/SGST");
+  const parts = [c, s, i].filter(x => x != null);
+  if (g != null && parts.length && Math.abs(parts.reduce((a, b) => a + b, 0) - g) > 0.06) out.push("GST total does not match parts");
+  if (g && t != null) {
+    if (g >= t) out.push("GST is more than total");
+    else { const r = g / (t - g) * 100; if (r < 0.2 || r > 30) out.push(`GST rate ${r.toFixed(1)}% looks off`); }
+  }
+  return out;
+}
+
+function refreshStatus() {
+  const rows = [...$("editBody").rows];
+  const vals = rows.map(tr => Object.fromEntries([...tr.querySelectorAll("input")].map(i => [i.dataset.k, i.value])));
+  const ids = vals.map(v => v.gstin && v.bill_no ? billId(v) : null);
+  rows.forEach((tr, i) => {
+    const v = vals[i], problems = [];
+    const gp = gstinProblem(v.gstin);
+    if (gp) problems.push(["bad", gp]);
+    mathProblems(v).forEach(t => problems.push(["bad", t]));
+    if (v.gstin && v.bill_no) {
+      if (EXISTING.some(e => sameBill(e, ids[i]))) problems.push(["dup", "Already saved"]);
+      else if (ids.some((o, j) => j !== i && o && sameBill(o, ids[i]))) problems.push(["dup", "Duplicate in this batch"]);
+    }
+    tr.querySelector("input[data-k=gstin]").classList.toggle("bad", !!gp);
+    tr.querySelector("td.status").replaceChildren(...(problems.length ? problems : [["ok", "OK"]]).map(([cls, text]) => {
+      const b = el("span", (cls === "ok" ? "✓ " : "⚠ ") + text); b.className = "st " + cls; return b;
+    }));
+    tr.dataset.warn = problems.length ? "1" : "";
+  });
+}
+
+async function readFiles(files) {
+  files = [...files];
+  if (!files.length) return;
+  await loadExisting();
+  Object.values(PREVIEWS).forEach(u => URL.revokeObjectURL(u));
+  for (const k in PREVIEWS) delete PREVIEWS[k];
+  $("editBody").replaceChildren();
+  $("debug").replaceChildren();
+  $("checkCard").hidden = true;
+  $("files").disabled = $("save").disabled = true;
+  const failed = [];
+  let noTam = false, learnedN = 0;
+  for (const [i, f] of files.entries()) {
+    say(`Reading ${f.name}... (${i + 1}/${files.length})`);
+    PREVIEWS[f.name] = URL.createObjectURL(f);
+    const form = new FormData();
+    form.append("file", f);
+    form.append("lang", $("lang").value);
+    form.append("kind", KIND);
+    form.append("doc", $("docType").value);
+    try {
+      const r = await api("/api/read", {method:"POST", body:form});
+      if ($("lang").value.includes("tam") && !String(r.lang).includes("tam")) noTam = true;
+      if (r.learned) learnedN++;
+      addRow(r.file, r.row, r.text, r.items);
+      $("editBody").lastElementChild.photo = f;   // uploaded after saving
+      $("debug").append(el("pre", `--- ${r.file} (OCR language used: ${r.lang}) ---\n${r.text}`));
+    } catch (err) {
+      failed.push(`${f.name}: ${err.message}`);
+    }
+  }
+  const first = $("editBody").rows[0];
+  if (first) showPreview(first);
+  $("files").disabled = $("save").disabled = false;
+  $("files").value = "";
+  failed.length ? say("⚠️ " + failed.join(" | "), true)
+    : noTam ? say("⚠️ Tamil language data is not installed in Tesseract, so English was used.", true)
+    : say("Done. Please check and save." + (learnedN ? ` ${learnedN} bill(s) auto-filled from learned vendors.` : ""));
+}
+
+$("files").onchange = e => readFiles(e.target.files);
+try { $("lang").value = localStorage.getItem("lang") || "eng"; } catch (e) {}
+$("lang").onchange = () => { try { localStorage.setItem("lang", $("lang").value); } catch (e) {} };
+
+const drop = $("drop");
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => readFiles(e.dataTransfer.files));
+$("addRow").onclick = () => addRow();
+
+$("save").onclick = async () => {
+  const filled = [...$("editBody").rows].map(tr =>
+    ({fields: Object.fromEntries([...tr.querySelectorAll("input")].map(i => [i.dataset.k, i.value.trim()])), items: tr.items, photo: tr.photo}))
+    .filter(r => r.items.length || Object.values(r.fields).some(Boolean));
+  const rows = filled.map(r => ({...r.fields, items: r.items, kind: KIND, doc: $("docType").value}));
+  const warns = [...$("editBody").rows].filter(tr => tr.dataset.warn).length;
+  if (warns && !confirm(`${warns} bill(s) have warnings (GSTIN, GST mismatch or duplicate). Save anyway?`)) return;
+  $("save").disabled = true;
+  try {
+    const send = force => api("/api/save", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({rows, force})});
+    let r;
+    try { r = await send(false); }
+    catch (err) {
+      if (err.status !== 409) throw err;
+      const list = err.body.duplicates.map(n => `${rows[n - 1].vendor || "Unknown"} - bill ${rows[n - 1].bill_no}`).join("\n");
+      if (!confirm(`Duplicate bill(s):\n${list}\n\nSave all rows anyway?`)) {
+        say("Not saved. Remove the duplicate row(s) and save again.", true);
+        $("save").disabled = false;
+        return;
+      }
+      r = await send(true);
+    }
+    $("editBody").replaceChildren();
+    $("checkCard").hidden = true;
+    $("docType").value = "bill"; $("docHint").hidden = true;
+    say("Saving bill photos...");
+    let lost = 0;
+    for (const [i, row] of filled.entries()) {
+      if (row.photo) await sendPhoto(r.ids[i], row.photo).catch(() => lost++);
+    }
+    lost ? say(`⚠️ ${r.saved} bill(s) saved, but ${lost} photo(s) failed. Add them from Saved bills.`, true)
+      : say(`✅ ${r.saved} ${KIND} bill(s) saved. Check the Dashboard for updated charts.`);
+  } catch (err) {
+    say("⚠️ " + err.message, true);
+  }
+  $("save").disabled = false;
+};
+
+/* ---------- charts (plain SVG, no libraries) ---------- */
+const SVGNS = "http://www.w3.org/2000/svg";
+const sv = (tag, attrs = {}, text) => {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  return e;
+};
+
+function barChart(target, items) {
+  const W = 600, H = 250, pl = 10, pr = 10, pt = 26, pb = 32;
+  const max = Math.max(...items.map(i => i.value), 1);
+  const bw = (W - pl - pr) / items.length;
+  const s = sv("svg", {viewBox:`0 0 ${W} ${H}`, class:"chart", role:"img"});
+  [0, .5, 1].forEach(f => {
+    const y = pt + (H - pt - pb) * (1 - f);
+    s.append(sv("line", {x1:pl, x2:W - pr, y1:y, y2:y, class:"grid"}));
+  });
+  items.forEach((it, i) => {
+    const h = (H - pt - pb) * it.value / max, w = bw * .56, x = pl + i * bw + (bw - w) / 2, y = H - pb - h;
+    s.append(sv("rect", {x, y, width:w, height:it.value ? Math.max(h, 2) : 0, rx:5, class:"bar"}));
+    if (it.value) s.append(sv("text", {x:x + w / 2, y:y - 7, "text-anchor":"middle", class:"val"}, short(it.value)));
+    s.append(sv("text", {x:x + w / 2, y:H - 11, "text-anchor":"middle", class:"lbl"}, it.label));
+  });
+  target.replaceChildren(s);
+}
+
+function donut(target, parts) {
+  const tot = parts.reduce((a, p) => a + p.value, 0);
+  if (!tot) { target.replaceChildren(el("p", "No GST data yet")); return; }
+  const R = 60, C = 2 * Math.PI * R;
+  let acc = 0;
+  const s = sv("svg", {viewBox:"0 0 160 160", class:"donut", role:"img"});
+  s.append(sv("circle", {cx:80, cy:80, r:R, fill:"none", stroke:"#e2e8f0", "stroke-width":22}));
+  parts.forEach(p => {
+    if (!p.value) return;
+    const len = C * p.value / tot;
+    s.append(sv("circle", {cx:80, cy:80, r:R, fill:"none", stroke:p.color, "stroke-width":22,
+      "stroke-dasharray":`${len} ${C - len}`, "stroke-dashoffset":-acc, transform:"rotate(-90 80 80)"}));
+    acc += len;
+  });
+  s.append(sv("text", {x:80, y:80, "text-anchor":"middle", class:"dval"}, short(tot)));
+  s.append(sv("text", {x:80, y:97, "text-anchor":"middle", class:"lbl"}, "Total GST"));
+  const legend = el("div"); legend.className = "legend";
+  parts.forEach(p => {
+    const row = el("div"), dot = el("i");
+    dot.style.background = p.color;
+    row.append(dot, document.createTextNode(`${p.label}: ${money(p.value)} (${Math.round(p.value / tot * 100)}%)`));
+    legend.append(row);
+  });
+  target.replaceChildren(s, legend);
+}
+
+/* ---------- data + dashboard ---------- */
+let ALL = [];
+const PREVIEWS = {};
+
+function billMonth(r) {
+  const d = parseDate(r.date) || String(r.saved_at || "").slice(0, 10);
+  return d.slice(0, 7);
+}
+
+function lastMonths(n, endKey) {
+  const [y, m] = endKey.split("-").map(Number), out = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(y, m - 1 - i, 1);
+    out.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"));
+  }
+  return out;
+}
+
+const monthLabel = k => { const [y, m] = k.split("-").map(Number); return m ? new Date(y, m - 1, 1).toLocaleString("en-IN", {month:"short", year:"numeric"}) : k; };
+
+function barRows(target, entries, color) {
+  const max = Math.max(...entries.map(e => e[1]), 1);
+  target.replaceChildren(...entries.map(([name, val]) => {
+    const row = el("div"), track = el("div"), fill = el("div"), label = el("span", name);
+    row.className = "vrow"; track.className = "track"; fill.className = "fill";
+    fill.style.width = (val / max * 100) + "%"; fill.style.background = color; label.title = name;
+    track.append(fill); row.append(label, track, el("b", short(val)));
+    return row;
+  }));
+}
+
+function renderDash(d) {
+  const has = ALL.length > 0;
+  $("dashEmpty").hidden = has;
+  $("dashBody").hidden = !has;
+  if (!has) return;
+
+  $("kTotal").textContent = money(d.total);
+  $("kGst").textContent = money(d.gst_total);
+  $("kCount").textContent = ALL.length;
+  $("kAvg").textContent = money(d.total / ALL.length);
+
+  const byMonth = {};
+  ALL.forEach(r => { const k = billMonth(r); if (k) byMonth[k] = (byMonth[k] || 0) + (r.total || 0); });
+  const keys = Object.keys(byMonth).sort();
+  const end = keys.length ? keys[keys.length - 1] : new Date().toISOString().slice(0, 7);
+  barChart($("chMonthly"), lastMonths(6, end).map(k => {
+    const [y, m] = k.split("-").map(Number);
+    return {label: new Date(y, m - 1, 1).toLocaleString("en-IN", {month:"short"}) + " " + String(y).slice(2), value: byMonth[k] || 0};
+  }));
+
+  const sum = k => ALL.reduce((a, r) => a + (r[k] || 0), 0);
+  let parts = [
+    {label:"CGST", value:sum("cgst"), color:"#0f5c4a"},
+    {label:"SGST", value:sum("sgst"), color:"#c4372b"},
+    {label:"IGST", value:sum("igst"), color:"#d79b00"}
+  ];
+  if (!parts.some(p => p.value) && d.gst_total) parts = [{label:"GST (not split)", value:d.gst_total, color:"#0f5c4a"}];
+  donut($("chGst"), parts);
+
+  const byVendor = {};
+  ALL.forEach(r => { const v = (r.vendor || "").trim() || "Unknown"; byVendor[v] = (byVendor[v] || 0) + (r.total || 0); });
+  const top = Object.entries(byVendor).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const topMax = Math.max(...top.map(t => t[1]), 1);
+  $("chVendors").replaceChildren(...top.map(([name, val]) => {
+    const row = el("div"); row.className = "vrow";
+    const track = el("div"), fill = el("div");
+    track.className = "track"; fill.className = "fill"; fill.style.width = (val / topMax * 100) + "%";
+    track.append(fill);
+    const label = el("span", name); label.title = name;
+    row.append(label, track, el("b", short(val)));
+    return row;
+  }));
+
+  $("recBody").replaceChildren(...ALL.slice(0, 6).map(r => {
+    const tr = el("tr");
+    [parseDate(r.date) || r.date || "-", r.vendor || "-", r.bill_no || "-"].forEach(v => tr.append(el("td", v)));
+    const t = el("td", money(r.total)); t.className = "r"; tr.append(t);
+    return tr;
+  }));
+
+  const byCat = {};
+  ALL.forEach(r => { const k = (r.category || "").trim() || "Uncategorised"; byCat[k] = (byCat[k] || 0) + (r.total || 0); });
+  barRows($("chCats"), Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 8), "#c4372b");
+
+  const gm = {};
+  ALL.forEach(r => {
+    const o = gm[billMonth(r) || "Unknown"] ||= {n:0, cgst:0, sgst:0, igst:0, gst:0, total:0};
+    o.n++; o.cgst += r.cgst || 0; o.sgst += r.sgst || 0; o.igst += r.igst || 0; o.gst += r.gst_total ?? ((r.cgst || 0) + (r.sgst || 0) + (r.igst || 0)); o.total += r.total || 0;
+  });
+  const mk = (label, o, bold) => {
+    const tr = el("tr");
+    [label, o.n, money(o.cgst), money(o.sgst), money(o.igst), money(o.gst), money(o.total)].forEach((v, i) => {
+      const td = el("td", v); if (i) td.className = "r"; if (bold) td.style.fontWeight = "700"; tr.append(td);
+    });
+    return tr;
+  };
+  const grand = {n:0, cgst:0, sgst:0, igst:0, gst:0, total:0};
+  Object.values(gm).forEach(o => { for (const k in grand) grand[k] += o[k]; });
+  $("gsBody").replaceChildren(...Object.keys(gm).sort().reverse().map(k => mk(monthLabel(k), gm[k])), mk("Total", grand, true));
+}
+
+function sendPhoto(id, file) {
+  const form = new FormData();
+  form.append("file", file);
+  return api(`/api/bills/${id}/photo`, {method:"POST", body:form});
+}
+
+function photoCell(r) {
+  const td = el("td");
+  if (r.photo) {
+    const a = el("a", "🖼️ View");
+    a.className = "btn"; a.href = `/api/bills/${r.id}/photo`; a.target = "_blank";
+    td.append(a);
+  } else {
+    const b = el("button", "➕"), pick = el("input");
+    b.title = "Add bill photo or PDF"; b.onclick = () => pick.click();
+    pick.type = "file"; pick.accept = ".jpg,.jpeg,.png,.pdf"; pick.hidden = true;
+    pick.onchange = async () => {
+      try { await sendPhoto(r.id, pick.files[0]); say("✅ Photo added"); loadData(); }
+      catch (err) { say("⚠️ " + err.message, true); }
+    };
+    td.append(b, pick);
+  }
+  return td;
+}
+
+function editButton(r, tr) {
+  const td = el("td"), b = el("button", "✏️");
+  b.title = "Edit"; b.onclick = () => startEdit(r, tr); td.append(b);
+  return td;
+}
+
+function startEdit(r, tr) {
+  const cells = [el("td", r.id)], inputs = {};
+  COLS.forEach(k => {
+    const td = el("td"), i = el("input");
+    i.type = DATES.has(k) ? "date" : "text";
+    if (k === "category") i.setAttribute("list", "cats");
+    if (k === "received") i.setAttribute("list", "yesno");
+    i.value = DATES.has(k) ? (parseDate(r[k]) || "") : (r[k] ?? "");
+    if (NUM.has(k)) td.className = "num";
+    inputs[k] = i; td.append(i); cells.push(td);
+  });
+  cells.push(el("td", r.saved_at ?? ""), el("td"));
+  const ok = el("button", "✓"), no = el("button", "✕"), act = el("td");
+  ok.className = "primary"; ok.title = "Save"; no.title = "Cancel"; act.colSpan = 3;
+  ok.onclick = async () => {
+    const body = Object.fromEntries(COLS.map(k => [k, inputs[k].value.trim()]));
+    try {
+      await api("/api/bills/" + r.id, {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+      say("✅ Bill updated"); loadData();
+    } catch (err) { say("⚠️ " + err.message, true); }
+  };
+  no.onclick = renderSaved;
+  act.append(ok, no);
+  tr.replaceChildren(...cells, act);
+}
+
+function renderSaved() {
+  const q = $("search").value.toLowerCase().trim();
+  const from = $("fFrom").value, to = $("fTo").value;
+  const rows = ALL.filter(r => {
+    const day = parseDate(r.date) || String(r.saved_at || "").slice(0, 10);
+    return (!q || [r.vendor, r.category, r.gstin, r.bill_no, r.transport, r.lr_no].some(v => String(v || "").toLowerCase().includes(q)))
+      && (!from || day >= from) && (!to || day <= to);
+  });
+  const add = f => rows.reduce((a, r) => a + f(r), 0);
+  $("fSum").textContent = `${rows.length} bill(s) · Total ${money(add(r => r.total || 0))} · GST ${money(add(r => r.gst_total ?? ((r.cgst || 0) + (r.sgst || 0) + (r.igst || 0))))}`;
+  $("xlsLink").href = "/api/excel?" + new URLSearchParams({kind: KIND, q, from, to});
+  $("xlsLink").onclick = e => { if (!rows.length) { e.preventDefault(); say("⚠️ No bills to download", true); } };
+  $("savedBody").replaceChildren(...rows.map(r => {
+    const tr = el("tr");
+    ["id", ...COLS, "saved_at"].forEach(k => {
+      const td = el("td", NUM.has(k) && r[k] != null ? money(r[k]) : (r[k] ?? "") + (k === "id" && r.doc === "return" ? " ↩ return" : ""));
+      if (NUM.has(k)) td.className = "r";
+      tr.append(td);
+    });
+    const itd = el("td"), ib = el("button", "📦");
+    ib.title = "View / edit items";
+    ib.onclick = async () => {
+      try {
+        const d = await api(`/api/bills/${r.id}/items`);
+        openItems(d.items, async list => {
+          await api(`/api/bills/${r.id}/items`, {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({items:list})});
+          say("✅ Items updated");
+        });
+      } catch (err) { say("⚠️ " + err.message, true); }
+    };
+    itd.append(ib); tr.append(itd);
+    tr.append(photoCell(r));
+    tr.append(editButton(r, tr));
+    tr.append(removeButton(async () => {
+      if (!confirm("Delete this bill?")) return;
+      try { await api("/api/bills/" + r.id, {method:"DELETE"}); loadData(); }
+      catch (err) { say("⚠️ " + err.message, true); }
+    }));
+    return tr;
+  }));
+}
+$("search").oninput = $("fFrom").onchange = $("fTo").onchange = renderSaved;
+$("fClear").onclick = () => { $("search").value = $("fFrom").value = $("fTo").value = ""; renderSaved(); };
+
+$("tallyToggle").onclick = () => { $("tallyBox").hidden = !$("tallyBox").hidden; };
+$("tallyGo").onclick = async () => {
+  const p = new URLSearchParams({purchase:$("tPur").value, cgst:$("tCgst").value, sgst:$("tSgst").value, igst:$("tIgst").value, masters:$("tMast").checked ? "1" : "0", all:$("tAll").checked ? "1" : "0"});
+  p.set("kind", KIND);
+  try {
+    const res = await fetch("/api/tally?" + p);
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Error " + res.status);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(await res.blob()); a.download = "tally_" + KIND + "_vouchers.xml"; a.click();
+    say(`✅ ${res.headers.get("X-Exported")} voucher(s) exported, ${res.headers.get("X-Skipped")} skipped (need vendor, date and total).` + (+res.headers.get("X-Unclear") ? ` ${res.headers.get("X-Unclear")} of them need CGST/SGST/IGST filled.` : ""));
+  } catch (err) { say("⚠️ " + err.message, true); }
+};
+
+async function loadNet() {
+  try { $("kNet").textContent = money((await api("/api/gst-net")).net_payable); } catch (e) { /* ignore */ }
+}
+
+async function loadData() {
+  try {
+    const d = await api("/api/bills?kind=" + KIND);
+    ALL = d.rows;
+    loadNet();
+    renderDash(d);
+    renderSaved();
+  } catch (err) {
+    say("⚠️ " + err.message, true);
+  }
+}
+
+/* ---------- item reports ---------- */
+function fillRows(target, rows) {
+  target.replaceChildren(...rows.map(cells => {
+    const tr = el("tr");
+    cells.forEach(([v, right]) => { const td = el("td", v ?? ""); if (right) td.className = "r"; tr.append(td); });
+    return tr;
+  }));
+}
+
+async function loadSummary() {
+  try {
+    const d = await api("/api/items/summary");
+    $("sumNote").textContent = d.items.length ? "" : "No items saved yet.";
+    fillRows($("sumBody"), d.items.map(i => [[i.name], [i.unit], [i.times, true], [i.qty, true],
+      [money(i.amount), true], [i.min_rate == null ? "-" : money(i.min_rate), true], [i.max_rate == null ? "-" : money(i.max_rate), true]]));
+  } catch (err) { say("⚠️ " + err.message, true); }
+}
+
+async function searchRates() {
+  const q = $("rateQ").value.trim();
+  if (q.length < 2) return say("⚠️ Type at least 2 letters", true);
+  try {
+    const d = await api("/api/items/rates?q=" + encodeURIComponent(q));
+    say("");
+    $("rateNote").textContent = d.history.length ? "Latest saved bills first (up to 100)." : "No matching items.";
+    fillRows($("rateBody"), d.history.map(h => [[parseDate(h.date) || h.date], [h.vendor], [h.bill_no], [h.name],
+      [h.qty, true], [h.unit], [h.rate == null ? "-" : money(h.rate), true]]));
+  } catch (err) { say("⚠️ " + err.message, true); }
+}
+$("rateGo").onclick = searchRates;
+$("rateQ").onkeydown = e => { if (e.key === "Enter") searchRates(); };
+
+/* ---------- navigation ---------- */
+function show(view) {
+  ["home", "dash", "read", "saved", "recon", "items", "pass", "gst", "audit"].forEach(v => $("v-" + v).hidden = v !== view);
+  document.querySelectorAll(".side nav button").forEach(b => b.classList.toggle("on", b.dataset.view === view));
+  $("title").textContent = TITLES[view][0];
+  $("sub").textContent = TITLES[view][1];
+  $("title").hidden = $("sub").hidden = view === "home";
+  document.querySelectorAll("#tabbar [data-go]").forEach(b => b.classList.toggle("on", b.dataset.go === view));
+  $("moreSheet").hidden = true;
+  say("");
+  if (view === "home") loadHome();
+  else if (view === "items") loadSummary();
+  else if (view === "audit") loadAudit();
+  else if (view !== "read" && view !== "pass" && view !== "gst") loadData();
+}
+document.querySelectorAll(".side nav button").forEach(b => b.onclick = () => show(b.dataset.view));
+$("goRead").onclick = () => show("read");
+
+/* ---------- home ---------- */
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => show(b.dataset.go));
+$("homeScan").onclick = () => { show("read"); $("files").click(); };
+$("homeTally").onclick = () => { show("saved"); $("tallyBox").hidden = false; $("tallyBox").scrollIntoView({behavior:"smooth"}); };
+$("moreBtn").onclick = () => { $("moreSheet").hidden = !$("moreSheet").hidden; };
+$("moreSheet").onclick = e => { if (e.target === $("moreSheet")) $("moreSheet").hidden = true; };
+$("moreKind").onclick = () => { $("kind").value = KIND === "sales" ? "purchase" : "sales"; $("kind").onchange(); };
+
+async function loadHome() {
+  const box = $("todo"), rows = [];
+  const line = (title, note, btn) => {
+    const row = el("div"), text = el("div"), b = el("b", title);
+    row.className = "row"; text.append(b, el("small", note)); row.append(text, btn); return row;
+  };
+  try {
+    const d = await api("/api/payables?kind=" + KIND);
+    d.bills.filter(b => b.days_to_due <= 7).slice(0, 5).forEach(b => {
+      const a = el("a", KIND === "sales" ? "Paarunga" : "Pay"); a.className = "btn"; a.href = "/payables?kind=" + KIND;
+      const when = b.days_to_due < 0 ? `${-b.days_to_due} naal late aachu` : b.days_to_due === 0 ? "Innaikku" : `${b.days_to_due} naal la`;
+      rows.push(line(KIND === "sales" ? `${b.vendor} kitta ${money(b.balance)} varanum` : `${b.vendor} ku ${money(b.balance)} tharanum`, when, a));
+    });
+  } catch (err) { say("⚠️ " + err.message, true); }
+  if (KIND !== "sales") {
+    const b = el("button", "Check"); b.onclick = () => show("recon");
+    rows.push(line("GSTR-2B check pannunga", "Maasa 2B 14th kku apram varum", b));
+  }
+  if (!rows.length) rows.push(line("Innaikku pending onnum illa 👍", "Bill scan panni aarambikkalam", el("span")));
+  box.replaceChildren(...rows);
+}
+
+$("restoreBtn").onclick = () => $("restoreFile").click();
+$("restoreFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f || !confirm("This replaces ALL current bills with the backup file. A safety copy of your current data is saved first. Continue?")) return;
+  const form = new FormData(); form.append("file", f);
+  try {
+    const r = await api("/api/restore", {method:"POST", body:form});
+    say(`✅ Restored ${r.restored} bill(s). Previous data saved as ${r.safety_copy}`); loadData();
+  } catch (err) { say("⚠️ " + err.message, true); }
+};
+
+/* ---------- change password ---------- */
+$("pwForm").onsubmit = async e => {
+  e.preventDefault();
+  if ($("pwNew").value !== $("pwRep").value) return say("⚠️ The two new passwords do not match", true);
+  $("pwGo").disabled = true;
+  try {
+    await api("/api/account/password", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({current: $("pwCur").value, new: $("pwNew").value})});
+    $("pwForm").reset();
+    say("✅ Password changed");
+  } catch (err) {
+    if (err.status === 401) location.href = "/login";
+    say("⚠️ " + err.message, true);
+  }
+  $("pwGo").disabled = false;
+};
+
+/* ---------- GST report + activity log ---------- */
+$("docType").onchange = () => { $("docHint").hidden = $("docType").value !== "return"; };
+try { $("gMonth").value = new Date().toISOString().slice(0, 7); } catch (e) {}
+
+async function loadGst() {
+  const m = $("gMonth").value;
+  if (!m) return say("⚠️ Choose a month", true);
+  $("gGo").disabled = true; say("");
+  try {
+    const d = await api("/api/gst-report?month=" + m);
+    const line = (name, a) => [[name], [a.bills, true], ...["taxable", "cgst", "sgst", "igst", "gst", "total"].map(k => [money(a[k]), true])];
+    fillRows($("g1Body"), [line("B2B sales (with GSTIN)", d.b2b), line("B2C sales (no GSTIN)", d.b2c),
+      line("Credit notes (sales returns)", d.returns), line("Net sales", d.sales_net)]);
+    fillRows($("g2Body"), d.rates.map(r => [[r.rate == null ? "Check these bills" : r.rate + "%"], [r.bills, true], [money(r.taxable), true], [money(r.gst), true]]));
+    const tax = (name, a) => [[name], ...["cgst", "sgst", "igst", "gst"].map(k => [money(a[k]), true])];
+    fillRows($("g3Body"), [tax("Output tax (sales, after returns)", d.sales_net), tax("Input tax credit (purchases, after returns)", d.purchase_net),
+      tax("Net: tax to pay (minus = credit left over)", d.payable)]);
+    const w = d.warnings, notes = [];
+    if (w.unsplit) notes.push(`${w.unsplit} bill(s) have only a GST total. Fill CGST / SGST / IGST, or those columns will be short.`);
+    if (w.guessed_date) notes.push(`${w.guessed_date} bill(s) have no readable date, so the saved date was used.`);
+    if (w.no_total) notes.push(`${w.no_total} bill(s) have no total and are left out.`);
+    $("gWarn").replaceChildren(...notes.map(t => el("li", "⚠️ " + t)));
+    $("gXls").href = "/api/gst-report/excel?month=" + m; $("gXls").hidden = false;
+    $("gOut").hidden = false;
+  } catch (err) { say("⚠️ " + err.message, true); }
+  $("gGo").disabled = false;
+}
+$("gGo").onclick = loadGst;
+
+async function loadAudit() {
+  try {
+    const d = await api("/api/audit");
+    $("auNote").textContent = d.rows.length ? "Latest 500 changes." : "No changes recorded yet.";
+    fillRows($("auBody"), d.rows.map(r => [[String(r.at).replace("T", " ")], [r.who], [r.action], [r.detail]]));
+  } catch (err) { say("⚠️ " + err.message, true); }
+}
+
+/* ---------- GSTR-2B reconciliation (purchase bills only) ---------- */
+let RECON = null;
+const RSEC = [["matched","✅ Matched"],["mismatch","⚠️ Amount mismatch"],["missing_in_2b","❌ In your bills, not in GSTR-2B (vendor may not have filed)"],["missing_in_books","❓ In GSTR-2B, not in your bills"]];
+const RCOLS = [["vendor","Vendor"],["gstin","GSTIN"],["bill_no","Bill no"],["date","Date"],["total","Your total"],["gst","Your GST"],["p_no","2B bill no"],["p_total","2B total"],["p_gst","2B GST"],["note","Note"]];
+const RNUM = new Set(["total","gst","p_total","p_gst"]);
+
+function waText(R, v) {
+  const dmy = s => (parseDate(s) || "").split("-").reverse().join("-") || "-";
+  const lines = v.bills.map((b, i) => `${i + 1}) Bill ${b.bill_no || "-"}, date ${dmy(b.date)}, amount ${money(b.total)}, GST ${money(b.gst)}`);
+  return `Hello ${v.vendor},\n\nThe following bill(s) are not showing in our GSTR-2B for ${monthLabel(R.month)}:\n${lines.join("\n")}\n`
+    + (R.my_gstin ? `\nOur GSTIN: ${R.my_gstin}\n` : "")
+    + "\nPlease check that they are filed in your GSTR-1 with our GSTIN and let us know. Thank you.";
+}
+
+function reminderCard(R) {
+  if (!R.reminders.length) return null;
+  const card = el("div"); card.className = "card";
+  card.append(el("h3", "📲 WhatsApp reminder to vendors"));
+  if (!R.month) {   // without a month, bills of other months look missing
+    card.append(el("p", "Choose the Month above and reconcile again to send reminders."));
+    return card;
+  }
+  R.reminders.forEach(v => {
+    const row = el("div"), name = el("b", v.vendor || v.gstin), phone = el("input"), save = el("button", "Save number"), send = el("a", "Send WhatsApp");
+    row.className = "filters";
+    phone.type = "tel"; phone.placeholder = "Mobile number"; phone.value = v.phone.slice(2);
+    send.className = "btn primary"; send.target = "_blank"; send.rel = "noopener";
+    const link = () => {
+      send.hidden = !v.phone;
+      send.href = `https://wa.me/${v.phone}?text=${encodeURIComponent(waText(R, v))}`;
+    };
+    phone.oninput = () => { send.hidden = true; };   // save the new number first
+    save.onclick = async () => {
+      try {
+        const r = await api("/api/vendor-phone", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({gstin: v.gstin, phone: phone.value})});
+        v.phone = r.phone; phone.value = v.phone.slice(2); link(); say("✅ Number saved");
+      } catch (err) { say("⚠️ " + err.message, true); }
+    };
+    link();
+    row.append(name, el("span", `${v.bills.length} bill(s) · GST ${money(v.bills.reduce((a, b) => a + (b.gst || 0), 0))}`), phone, save, send);
+    card.append(row);
+  });
+  return card;
+}
+
+function renderRecon() {
+  const R = RECON, out = [], head = el("div");
+  head.className = "card";
+  head.append(el("h3", `${R.counts.matched} matched · ${R.counts.mismatch} mismatch · ${R.counts.missing_in_2b} not in GSTR-2B · ${R.counts.missing_in_books} not in your bills`),
+              el("p", `ITC at risk (your bills missing in GSTR-2B): ${money(R.itc_at_risk)}`));
+  out.push(head);
+  RSEC.forEach(([key, title]) => {
+    if (!R[key].length) return;
+    const card = el("div"), wrap = el("div"), table = el("table"), thead = el("thead"), tbody = el("tbody");
+    card.className = "card"; wrap.className = "scroll";
+    header(thead, RCOLS.map(c => c[1]));
+    tbody.replaceChildren(...R[key].map(r => {
+      const tr = el("tr");
+      RCOLS.forEach(([k]) => { const td = el("td", RNUM.has(k) && r[k] != null ? money(r[k]) : (r[k] ?? "")); if (RNUM.has(k)) td.className = "r"; tr.append(td); });
+      return tr;
+    }));
+    table.append(thead, tbody); wrap.append(table); card.append(el("h3", `${title} (${R[key].length})`), wrap);
+    out.push(card);
+  });
+  out.splice(1, 0, reminderCard(R));
+  $("rOut").replaceChildren(...out.filter(Boolean));
+  $("rCsv").hidden = false;
+}
+
+$("rGo").onclick = async () => {
+  const f = $("rFile").files[0];
+  if (!f) return say("⚠️ Choose the GSTR-2B file first", true);
+  const form = new FormData(); form.append("file", f); form.append("month", $("rMonth").value);
+  $("rGo").disabled = true; say("Reconciling...");
+  try { RECON = await api("/api/reconcile", {method:"POST", body:form}); renderRecon(); say(""); }
+  catch (err) { say("⚠️ " + err.message, true); }
+  $("rGo").disabled = false;
+};
+
+$("rCsv").onclick = () => {
+  const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const lines = [["Result", ...RCOLS.map(c => c[1])].map(q).join(",")];
+  RSEC.forEach(([key, title]) => RECON[key].forEach(r => lines.push([title.replace(/^\S+\s/, ""), ...RCOLS.map(([k]) => r[k])].map(q).join(","))));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\n")], {type:"text/csv"}));
+  a.download = "gstr2b_reconciliation.csv"; a.click();
+};
+
+/* ---------- purchase / sales switch ---------- */
+function applyKind() {
+  const s = KIND === "sales";
+  $("kind").value = KIND;
+  $("navPay").href = "/payables?kind=" + KIND;
+  $("navPay").textContent = s ? "Receivables" : "Payables";
+  $("navLedger").href = s ? "/ledger?kind=sales" : "/ledger";
+  $("navLedger").textContent = s ? "Customer ledger" : "Vendor ledger";
+  $("xlsLink").href = "/api/excel?kind=" + KIND;
+  $("navRecon").hidden = s;   // GSTR-2B is for purchases only
+  $("homeRecon").hidden = $("moreRecon").hidden = s;
+  $("homePay").href = $("tabPay").href = "/payables?kind=" + KIND;
+  $("tabPay").lastChild.textContent = s ? "Receipt" : "Payment";
+  $("homePay").lastChild.textContent = s ? "Receivables" : "Payment podu";
+  $("moreLedger").href = s ? "/ledger?kind=sales" : "/ledger";
+  $("moreLedger").textContent = s ? "📒 Customer ledger" : "📒 Vendor ledger";
+  $("moreKind").textContent = s ? "Switch to Purchase" : "Switch to Sales";
+  $("docType").options[1].textContent = s ? "Sales return (credit note)" : "Purchase return (debit note)";
+  $("kGstL").textContent = s ? "Output GST" : "Total GST";
+  $("tallyTitle").textContent = s ? "Tally sales vouchers (XML)" : "Tally purchase vouchers (XML)";
+  $("tPurL").textContent = s ? "Sales ledger" : "Purchase ledger";
+  $("tPur").value = s ? "Sales" : "Purchase";
+  ["Cgst", "Sgst", "Igst"].forEach(t => $("t" + t).value = (s ? "Output " : "Input ") + t.toUpperCase());
+}
+$("kind").onchange = () => {
+  KIND = $("kind").value;
+  try { localStorage.setItem("kind", KIND); } catch (e) {}
+  applyKind();
+  $("editBody").replaceChildren();   // rows read under the other kind
+  $("docType").value = "bill"; $("docHint").hidden = true;
+  $("checkCard").hidden = true;
+  const cur = document.querySelector(".side nav button.on").dataset.view;
+  show(cur === "recon" && KIND === "sales" ? "home" : cur);
+};
+
+header($("editHead"), ["File", ...COLS.map(k => LABEL[k]), "Items", "Status", ""]);
+header($("savedHead"), ["ID", ...COLS.map(k => LABEL[k]), "Saved at", "Items", "Photo", "", ""]);
+header($("g1Head"), ["", "Bills", "Taxable value", "CGST", "SGST", "IGST", "GST total", "Invoice value"], 1);
+header($("g2Head"), ["GST rate", "Bills", "Taxable value", "GST"], 1);
+header($("g3Head"), ["", "CGST", "SGST", "IGST", "GST total"], 1);
+header($("auHead"), ["When", "Who", "What", "Details"]);
+header($("rateHead"), ["Date", "Vendor", "Bill no", "Item", "Qty", "Unit", "Rate"]);
+header($("sumHead"), ["Item", "Unit", "Times", "Qty", "Amount", "Lowest rate", "Highest rate"]);
+header($("itemHead"), [...ICOLS.map(c => c[1]), ""]);
+header($("recHead"), ["Date", "Vendor", "Bill no", "Total"], 3);
+header($("gsHead"), ["Month", "Bills", "CGST", "SGST", "IGST", "GST total", "Total"], 1);
+applyKind();
+show(["dash","read","saved","recon","items","pass","gst","audit"].includes(location.hash.slice(1)) && !(KIND === "sales" && location.hash.slice(1) === "recon") ? location.hash.slice(1) : "home");
+</script>
+</body>
+</html>

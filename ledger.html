@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger</title>
+<style>
+  /* Carbon-copy bill book: indigo carbon ink, blue-grey paper, rubber stamps */
+  :root{--bg:#e8f1ee;--card:#fff;--line:#cfe0da;--ink:#10261f;--muted:#587068;--brand:#0f5c4a;--brand-d:#0a3f33;--mark:#ffcf3f;--warn:#fff4c2;--warn-line:#d79b00;--danger:#c4372b;--ok:#17714a;
+    --head:Bahnschrift,"Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+  body>div:first-child:not(.app){background:var(--brand-d)!important}
+  :focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+
+  /* book cover and index tabs */
+  .side{background:var(--brand);color:#fff;display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 28px;padding:16px max(24px,calc((100% - 1280px)/2)) 0;border-bottom:6px solid var(--mark)}
+  .brand{display:flex;align-items:center;gap:10px;font:700 22px/1 var(--head);padding-bottom:12px}
+  .brand i{font-style:normal;border:2px solid var(--mark);color:var(--mark);border-radius:6px;padding:5px 7px;font-size:17px;transform:rotate(-6deg)}
+  .brand span{white-space:nowrap}
+  .side nav{display:flex;flex-wrap:wrap;align-items:flex-end;gap:3px;flex:1;min-width:0}
+  .side nav select{margin:0 14px 8px 0;padding:8px 12px;border-radius:99px;border:0;font-weight:600;font-size:14px;font-family:inherit;background:#fff;color:var(--ink)}
+  .side nav button,.side nav a{border:0;border-radius:10px 10px 0 0;background:#ffffff1c;color:#fff;padding:10px 15px;font:600 15px var(--head);text-decoration:none;cursor:pointer;white-space:nowrap}
+  .side nav button:hover,.side nav a:hover{background:#ffffff38}
+  .side nav button.on{background:var(--mark);color:var(--ink)}
+  .side-foot{display:none}
+
+  .content{max-width:1280px;margin:0 auto;padding:26px 24px 40px;min-width:0}
+  .topbar h2{margin:0;font:700 34px/1.1 var(--head)}
+  .sub{color:var(--muted);margin:4px 0 18px}
+  #msg{min-height:24px;font-weight:600;margin:0 0 10px}
+  #msg.err{color:var(--danger)}
+
+  button,.btn{border:1.5px solid var(--brand);background:#fff;color:var(--brand);padding:8px 16px;border-radius:6px;cursor:pointer;font-weight:600;font-size:14px;font-family:inherit;text-decoration:none;display:inline-block}
+  button:hover,.btn:hover{background:#e6f2ee}
+  .primary{background:var(--brand);color:#fff;box-shadow:3px 3px 0 var(--mark)}
+  .primary:hover{background:var(--brand-d)}
+  button:disabled{opacity:.5;cursor:default}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:18px;margin-bottom:18px;min-width:0}
+  .card h3{margin:0 0 14px;font:700 18px var(--head);color:var(--ink)}
+
+  /* totals printed on one torn bill slip */
+  .kpis{display:flex;flex-wrap:wrap;background:#fff;padding:20px 8px 28px;margin-bottom:20px;
+    -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%;
+            mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%;
+    border-top:5px solid var(--brand)}
+  .kpi{flex:1 1 170px;margin:0;border:0;border-left:2px dashed var(--line);border-radius:0;padding:4px 18px}
+  .kpi:first-child{border-left:0;flex-grow:1.6}
+  .kpi .ic{display:none}
+  .kpi small{color:var(--muted);display:block;font-size:13px}
+  .kpi b{font:700 26px var(--head);display:block;margin-top:4px;overflow-wrap:anywhere}
+  .kpi:first-child b{font-size:40px;color:var(--brand)}
+
+  .grid2{display:grid;grid-template-columns:2fr 1fr;gap:18px}
+  .chart{width:100%;height:auto;display:block}
+  .chart .grid{stroke:var(--line);stroke-dasharray:2 4}
+  .chart .bar{fill:var(--brand)}
+  .chart .val{font-size:11px;fill:var(--ink);font-weight:600}
+  .chart .lbl{font-size:12px;fill:var(--muted)}
+  .donut{width:150px;height:150px;flex-shrink:0}
+  .donut .dval{font-size:16px;font-weight:700;fill:var(--ink)}
+  .donut .lbl{font-size:11px;fill:var(--muted)}
+  .donutwrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:center}
+  .legend div{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+  .legend i{width:12px;height:12px;display:inline-block}
+  .vrow{display:grid;grid-template-columns:130px 1fr 90px;gap:10px;align-items:center;margin:12px 0;font-size:14px}
+  .vrow span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vrow .track{background:var(--bg);height:12px;overflow:hidden}
+  .vrow .fill{background:var(--brand);height:100%}
+  .vrow b{text-align:right}
+  .empty{text-align:center;padding:40px 10px;color:var(--muted)}
+  .empty big{display:block;font-size:40px}
+
+  /* ruled ledger tables */
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  th{font:600 14px var(--head);color:var(--brand);border-bottom:3px double var(--brand)}
+  th,td{padding:9px 8px;text-align:left;white-space:nowrap}
+  td{border-bottom:1px solid var(--line)}
+  tbody tr:hover{background:#f1f8f5}
+  td.r,th.r{text-align:right}
+  td input{width:100%;min-width:95px;padding:8px;border:1px solid var(--line);border-radius:4px;font:inherit;background:#fff;color:inherit}
+  td input:focus{outline:3px solid var(--mark);border-color:var(--brand)}
+  td input.warn{background:var(--warn);border-color:var(--warn-line)}
+  td input[data-k=vendor],td input[data-k=gstin]{min-width:180px}
+  td input[data-k=date]{min-width:140px}
+  td input[data-k=category]{min-width:160px}
+  td.num input{text-align:right}
+  .del{color:var(--danger);border-color:var(--danger);padding:6px 10px}
+  td input.bad{background:#fdecea;border-color:var(--danger)}
+  .st{display:inline-block;margin:2px;font-size:12px;font-weight:700;padding:2px 8px;border:2px solid;border-radius:4px;transform:rotate(-2deg)}
+  .st.ok{color:var(--ok)}
+  .st.bad{color:var(--danger)}
+  .st.dup{color:#a04a00}
+  tr.cur{background:#fff6cf}
+
+  .checkgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+  .preview{position:sticky;top:12px;border:1px solid var(--line);padding:10px;background:var(--bg);max-height:80vh;overflow:auto;text-align:center}
+  .preview img{max-width:100%;cursor:zoom-in}
+  .preview img.zoom{max-width:none;width:180%;cursor:zoom-out}
+  .preview small{color:var(--muted)}
+  .search{width:100%;max-width:340px;padding:10px 12px;border:1.5px solid var(--line);border-radius:6px;font:inherit;margin-bottom:12px}
+  .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .filters input{padding:8px;border:1.5px solid var(--line);border-radius:6px;font:inherit}
+
+  .drop{display:block;border:2px dashed var(--brand);padding:44px 16px;text-align:center;cursor:pointer;background:#f1f8f5}
+  .drop.over,.drop:hover{background:var(--warn)}
+  .drop big{display:block;font-size:36px}
+  .drop span{color:var(--muted)}
+  .actions{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}
+  .hint{color:var(--muted);font-size:13px;margin:0 0 10px}
+  .hint i{display:inline-block;width:12px;height:12px;background:var(--warn);border:1px solid var(--warn-line);vertical-align:-1px}
+  pre{white-space:pre-wrap;font-size:12px;background:var(--bg);padding:10px}
+  .tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+  .tgrid label{font-size:13px;color:var(--muted)}
+  .tgrid input{display:block;width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:4px;font:inherit}
+  .langrow{margin-bottom:12px}
+  .langrow select{padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;font:inherit}
+  [hidden]{display:none!important}
+  dialog{border:0;border-top:6px solid var(--brand);padding:20px;width:min(900px,95vw);color:var(--ink)}
+  dialog::backdrop{background:rgba(23,32,74,.6)}
+  #itemBody input[data-k=name]{min-width:200px}
+
+  @media (max-width:1100px){.checkgrid{grid-template-columns:1fr}.preview{position:static}}
+  @media (max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:760px){
+    .side{padding:12px 12px 0}
+    .side nav{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto}
+    .side nav select{margin-right:6px}
+    .content{padding:16px 12px}
+    .topbar h2{font-size:28px}
+    .kpi,.kpi:first-child{flex-basis:100%;border-left:0;padding:8px 14px}
+    .vrow{grid-template-columns:90px 1fr 80px}
+  }
+  .side nav a.on{background:var(--mark);color:var(--ink)}
+
+  h1{margin:0 0 16px;font:700 34px/1.1 var(--head)}
+  .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;background:#fff;border:1px solid var(--line);padding:16px}
+  label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px;max-width:100%}
+  select,input{font:inherit;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);max-width:100%}
+  .cards{display:flex;flex-wrap:wrap;background:#fff;border-top:5px solid var(--brand);padding:16px 8px 24px;margin:16px 0;
+    -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%;
+            mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%}
+  .cards:empty{display:none}
+  .cards .card{flex:1 1 160px;margin:0;border:0;border-left:2px dashed var(--line);border-radius:0;padding:4px 16px;font-size:13px;color:var(--muted)}
+  .cards .card:first-child{border-left:0}
+  .cards b{display:block;font:700 22px var(--head);margin-top:4px;color:var(--ink)}
+  .cards .red b,.late{color:var(--danger);}
+  .late{font-weight:700}
+  .ok{color:var(--ok);font-weight:700}
+  .wrap{overflow-x:auto;background:#fff;border:1px solid var(--line);padding:8px}
+  td.n,th.n{text-align:right}
+  tr.pay td{background:#eef8f2}
+  tr.open td{background:#fff6cf;font-weight:700}
+  .muted{color:var(--muted);font-size:13px}
+  @media print{body>div:first-child:not(.app),.side,.bar{display:none!important}body{background:#fff}.content{padding:0}.cards{-webkit-mask:none;mask:none}.wrap{overflow:visible;border:0}th,td{white-space:normal;font-size:11px;padding:4px}}
+
+  /* green + yellow shop-app look */
+  .card{border-radius:18px}
+  button,.btn{border-radius:99px}
+  .primary{box-shadow:0 3px 0 #c99b12}
+  .side{border-bottom-width:5px}
+  input,select{border-radius:10px}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><i>₹</i><span>Chittai</span></div>
+    <nav>
+      <select id="kind" aria-label="Purchase or sales"><option value="purchase">Purchase</option><option value="sales">Sales</option></select>
+      <a href="/">Home</a>
+      <a href="/#read">Scan bill</a>
+      <a href="/#saved">Saved bills</a>
+      <a href="/#recon" id="navRecon">GST reconcile</a>
+      <a href="/#items">Item reports</a>
+      <a href="/#dash">Charts</a>
+      <a href="/payables" id="navPay">Payables</a>
+      <a href="/ledger" id="navLedger" class="on">Vendor ledger</a>
+    </nav>
+  </aside>
+<main class="content">
+  <h1 id="title">Ledger</h1>
+  <div class="bar">
+    <label><span id="partyLabel">Party</span>
+      <select id="party"><option value="">Loading...</option></select>
+    </label>
+    <label>From <input type="date" id="from"></label>
+    <label>To <input type="date" id="to"></label>
+    <button class="primary" onclick="load()">Show</button>
+    <button onclick="download()">Excel</button>
+    <button onclick="window.print()">Print</button>
+  </div>
+
+  <p class="muted" id="who"></p>
+  <div class="cards" id="cards"></div>
+  <div class="wrap">
+    <table>
+      <thead><tr>
+        <th>Date</th><th>Type</th><th>Bill No</th><th class="n">Bill Amount</th><th class="n">GST</th>
+        <th class="n" id="payHead">Paid</th><th class="n">Balance</th><th>Due</th><th>Details</th>
+      </tr></thead>
+      <tbody id="rows"><tr><td colspan="9" class="muted">Choose a name above.</td></tr></tbody>
+    </table>
+  </div>
+</main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const money = n => Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const SALES = new URLSearchParams(location.search).get("kind") === "sales";
+const T = SALES
+  ? { title: "Customer Ledger", party: "Customer", total: "Total sales", gst: "Output GST",
+      pay: "Received", payType: "Receipt", pending: "To receive (today)" }
+  : { title: "Vendor Ledger", party: "Vendor", total: "Total purchase", gst: "GST (ITC)",
+      pay: "Paid", payType: "Payment", pending: "To pay (today)" };
+
+document.title = T.title;
+$("title").textContent = T.title;
+$("partyLabel").textContent = T.party;
+$("payHead").textContent = T.pay;
+
+function params() {
+  const p = new URLSearchParams({ vendor: $("party").value });
+  if (SALES) p.set("kind", "sales");
+  if ($("from").value) p.set("from", $("from").value);
+  if ($("to").value) p.set("to", $("to").value);
+  return p.toString();
+}
+
+async function init() {
+  const res = await fetch("/api/vendors" + (SALES ? "?kind=sales" : ""));
+  const data = await res.json();
+  $("party").innerHTML = `<option value="">-- choose ${T.party.toLowerCase()} --</option>` + data.vendors.map(v =>
+    `<option value="${esc(v.key)}">${esc(v.name)} (${v.bills} bills, ₹${money(v.total)})</option>`).join("");
+  const pre = new URLSearchParams(location.search).get("vendor");
+  if (pre) { $("party").value = pre; load(); }
+}
+
+function dueCell(r) {
+  if (r.type !== "bill" || !r.amount || r.amount < 0) return "";
+  if (!r.pending) return '<span class="ok">Settled</span>';
+  if (r.days_to_due !== null && r.days_to_due < 0)
+    return `<span class="late">${esc(r.due)} (${-r.days_to_due} days late)</span>`;
+  return esc(r.due);
+}
+
+function details(r) {
+  if (r.type === "payment") return esc(r.note);
+  return [r.transport, r.lr_no && "LR " + r.lr_no, r.received && "Recd " + r.received]
+    .filter(Boolean).map(esc).join(" · ");
+}
+
+async function load() {
+  if (!$("party").value) return;
+  const res = await fetch("/api/ledger?" + params());
+  const d = await res.json();
+  if (!res.ok) { alert(d.error || "Error"); return; }
+  const s = d.summary;
+  $("who").textContent = d.vendor + (d.gstin ? "  |  GSTIN: " + d.gstin : "");
+  $("cards").innerHTML = `
+    <div class="card">Bills<b>${s.bills}</b></div>
+    <div class="card">${T.total}<b>₹${money(s.total)}</b></div>
+    <div class="card">${T.gst}<b>₹${money(s.gst)}</b></div>
+    <div class="card">${T.pay}<b>₹${money(s.paid)}</b></div>
+    <div class="card">${T.pending}<b>₹${money(s.pending)}</b></div>
+    <div class="card ${s.overdue ? "red" : ""}">Overdue<b>₹${money(s.overdue)}</b></div>`;
+
+  let html = "";
+  if ($("from").value) html += `<tr class="open"><td>${esc($("from").value)}</td><td colspan="5">Opening balance</td>
+      <td class="n">${money(s.opening)}</td><td></td><td></td></tr>`;
+  html += d.rows.map(r => `<tr class="${r.type === "payment" ? "pay" : ""}">
+      <td>${esc(r.date)}</td><td>${r.type === "payment" ? T.payType : (r.amount < 0 ? "Return" : "Bill")}</td><td>${esc(r.bill_no)}</td>
+      <td class="n">${r.type === "bill" ? money(r.amount) : ""}</td>
+      <td class="n">${r.type === "bill" ? money(r.gst) : ""}</td>
+      <td class="n">${r.type === "payment" ? money(r.paid) : ""}</td>
+      <td class="n">${money(r.running)}</td><td>${dueCell(r)}</td><td>${details(r)}</td></tr>`).join("");
+  if (d.rows.length) html += `<tr class="open"><td></td><td colspan="2">Total</td>
+      <td class="n">${money(s.total)}</td><td class="n">${money(s.gst)}</td><td class="n">${money(s.paid)}</td>
+      <td class="n">${money(s.closing)}</td><td></td><td></td></tr>`;
+  $("rows").innerHTML = html || '<tr><td colspan="9" class="muted">Nothing in this date range.</td></tr>';
+}
+
+function download() {
+  if (!$("party").value) return alert("Choose a " + T.party.toLowerCase() + " first");
+  location.href = "/api/ledger/excel?" + params();
+}
+
+init();
+</script>
+<script>
+(() => {   // menu follows Purchase / Sales, same as the main page
+  const sales = new URLSearchParams(location.search).get("kind") === "sales";
+  const q = id => document.getElementById(id);
+  try { localStorage.setItem("kind", sales ? "sales" : "purchase"); } catch (e) {}
+  q("kind").value = sales ? "sales" : "purchase";
+  q("kind").onchange = () => location.href = "/ledger" + (q("kind").value === "sales" ? "?kind=sales" : "");
+  if (!sales) return;
+  q("navRecon").hidden = true;
+  q("navPay").href = "/payables?kind=sales"; q("navPay").textContent = "Receivables";
+  q("navLedger").href = "/ledger?kind=sales"; q("navLedger").textContent = "Customer ledger";
+})();
+</script>
+</body>
+</html>

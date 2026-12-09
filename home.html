@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chittai</title>
+<style>
+  :root{--bg:#e8f1ee;--line:#cfe0da;--ink:#10261f;--muted:#587068;--brand:#0f5c4a;--brand-d:#0a3f33;--mark:#ffcf3f;--danger:#c4372b;
+    --head:Bahnschrift,"Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.55 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  :focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+  .top{background:var(--brand);color:#fff;padding:20px 0 64px;border-bottom:6px solid var(--mark)}
+  .brand{display:flex;align-items:center;gap:10px;font:700 22px/1 var(--head)}
+  .brand i{font-style:normal;border:2px solid var(--mark);color:var(--mark);border-radius:6px;padding:5px 7px;font-size:17px;transform:rotate(-6deg)}
+  .hero{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:56px;align-items:center;margin-top:48px}
+  h1{font:700 52px/1.08 var(--head);margin:0 0 18px}
+  .hero p{margin:0;max-width:52ch;color:#d3ece4;font-size:18px}
+  .slip{background:#fff;color:var(--ink);border-top:6px solid var(--mark);padding:26px 24px 34px;
+    -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%;
+            mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%}
+  h2{font:700 26px/1.2 var(--head);margin:0 0 16px}
+  label{display:block;font-size:14px;color:var(--muted);margin-bottom:12px}
+  input{display:block;width:100%;margin-top:4px;padding:11px 12px;font:inherit;color:var(--ink);border:1.5px solid var(--line);border-radius:6px}
+  button{width:100%;padding:12px;font:700 16px var(--head);background:var(--brand);color:#fff;border:0;border-radius:6px;box-shadow:3px 3px 0 var(--mark);cursor:pointer}
+  button:hover{background:var(--brand-d)}
+  .msg{border:2px solid var(--danger);color:var(--danger);font-weight:600;font-size:14px;padding:8px 10px;margin-bottom:12px}
+  .msg.ok{border-color:#17714a;color:#17714a}
+  .slip small{display:block;margin-top:14px;color:var(--muted)}
+  section{margin-top:48px}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:0;margin:0;list-style:none;counter-reset:s}
+  .steps li{background:#fff;border:1px solid var(--line);padding:20px;counter-increment:s}
+  .steps li::before{content:counter(s);display:inline-block;font:700 18px var(--head);background:var(--mark);padding:2px 12px;margin-bottom:10px}
+  h3{font:700 19px var(--head);margin:0 0 4px}
+  li p{margin:0;color:var(--muted)}
+  dl{background:#fff;border:1px solid var(--line);margin:0;padding:6px 20px}
+  dl div{display:grid;grid-template-columns:220px 1fr;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+  dl div:last-child{border:0}
+  dt{font:700 17px var(--head);color:var(--brand)}
+  dd{margin:0}
+  footer{padding:40px 0;color:var(--muted);font-size:14px}
+  @media (max-width:820px){
+    .hero{grid-template-columns:minmax(0,1fr);gap:28px;margin-top:28px}
+    h1{font-size:36px}
+    .steps{grid-template-columns:1fr}
+    dl div{grid-template-columns:1fr;gap:2px}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><i>₹</i><span>Chittai</span></div>
+    <div class="hero">
+      <div>
+        <h1>Take a photo of the bill. Skip the typing.</h1>
+        <p>Read purchase and sales GST bills in English or Tamil, check the details, and send them to Excel or Tally.</p>
+      </div>
+      <div class="slip">
+        <h2>Log in</h2>
+        {% for kind, text in get_flashed_messages(with_categories=true) %}<div class="msg {{ kind }}" role="alert">{{ text }}</div>{% endfor %}
+        <form method="post" action="/login">
+          <label>Username<input name="username" autocomplete="username" required></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+          <button>Log in</button>
+        </form>
+        <small>No account? Ask the admin for a username and password.</small>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section>
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><h3>Upload</h3><p>Add a bill photo or PDF from your phone or computer.</p></li>
+      <li><h3>Check</h3><p>Correct anything read wrongly. Doubtful GSTIN, GST amounts and duplicate bills are flagged.</p></li>
+      <li><h3>Save and export</h3><p>The bill and its photo are saved. Download Excel or Tally XML when you need it.</p></li>
+    </ol>
+  </section>
+  <section>
+    <h2>What you get</h2>
+    <dl>
+      <div><dt>GSTR-2B match</dt><dd>See which purchase bills are missing from GSTR-2B and send the vendor a WhatsApp reminder.</dd></div>
+      <div><dt>Payables and receivables</dt><dd>Who to pay, who owes you, and by when. Ledger for every vendor and customer.</dd></div>
+      <div><dt>Item reports</dt><dd>Compare the rates you paid for the same item.</dd></div>
+      <div><dt>Bill search</dt><dd>Find bills by vendor, bill number or date, and open the original photo.</dd></div>
+      <div><dt>Daily backup</dt><dd>A copy of your data is made automatically while the app is running.</dd></div>
+    </dl>
+  </section>
+</main>
+<footer class="wrap">Chittai. Bills are read with Tesseract OCR, so please check each one before saving.</footer>
+</body>
+</html>

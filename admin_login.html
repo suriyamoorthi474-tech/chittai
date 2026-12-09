@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin sign in</title>
+<link rel="stylesheet" href="/auth-assets/auth.css">
+</head>
+<body class="admin">
+  <div class="card">
+    <h1>🛡️ Admin sign in</h1>
+    <p class="sub">Slip Bill Reader</p>
+    <div id="err" class="err" role="alert"></div>
+    <form id="f">
+      <label for="u">Username</label>
+      <input id="u" autocomplete="username" autofocus required>
+      <label for="p">Password</label>
+      <input id="p" type="password" autocomplete="current-password" required>
+      <button id="go">Sign in</button>
+    </form>
+    <p class="switch"><a href="/login">Customer? Sign in here</a> &middot; <a href="/welcome">Back</a></p>
+  </div>
+<script>
+const $ = id => document.getElementById(id);
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  $("err").textContent = ""; $("go").disabled = true;
+  try {
+    const r = await fetch("/api/login/admin", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({username: $("u").value, password: $("p").value,
+                            next: new URLSearchParams(location.search).get("next") || "/"})});
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) { location.href = d.next || "/"; return; }
+    $("err").textContent = d.error || "Could not sign in";
+  } catch (x) { $("err").textContent = "Cannot reach the server"; }
+  $("go").disabled = false;
+};
+</script>
+</body>
+</html>

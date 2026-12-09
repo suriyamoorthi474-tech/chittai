@@ -1,0 +1,53 @@
+/* Shared style for every sign-in / admin page. Edit freely. */
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Segoe UI",Roboto,sans-serif;background:#f3f5f9;color:#1c2333;
+  min-height:100vh;display:flex;justify-content:center;padding:16px}
+.card{background:#fff;border-radius:14px;box-shadow:0 8px 30px rgba(20,30,60,.10);padding:28px;
+  width:100%;max-width:380px;align-self:center}
+.card.wide{max-width:860px;align-self:flex-start;margin-top:24px}
+h1{font-size:1.3rem;margin:0 0 4px}
+h2{font-size:1.05rem;margin:26px 0 8px}
+p.sub{margin:0 0 16px;color:#667}
+label{display:block;font-size:.85rem;margin:12px 0 4px;color:#445}
+input,select{width:100%;padding:10px 12px;border:1px solid #cfd6e4;border-radius:8px;font-size:1rem;background:#fff}
+button{cursor:pointer;border:0;border-radius:8px;padding:11px 16px;font-size:1rem;background:#2f5bea;color:#fff;
+  margin-top:18px;width:100%}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.sm{width:auto;margin:0 4px 0 0;padding:6px 10px;font-size:.85rem}
+button.danger{background:#d64545}
+.err,.ok{padding:9px 12px;border-radius:8px;font-size:.9rem;margin:10px 0}
+.err{background:#fde8e8;color:#9b1c1c}
+.ok{background:#e3f6e8;color:#1e6b34}
+.err:empty,.ok:empty{display:none}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid #e6eaf2;vertical-align:middle}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row input,.row select{flex:1;min-width:140px}
+.row button{margin:0;width:auto}
+a{color:#2f5bea}
+.switch{text-align:center;margin:16px 0 0;font-size:.85rem}
+
+/* chooser buttons */
+.big{display:block;text-align:center;padding:16px;border-radius:12px;text-decoration:none;font-weight:600;
+  font-size:1.05rem;margin-top:14px;color:#fff}
+.big small{display:block;font-weight:400;opacity:.8;margin-top:2px}
+.big.a{background:#0f172a}
+.big.c{background:#0d9488}
+
+/* customer theme (green) */
+body.customer{background:#ecfdf5}
+body.customer button{background:#0d9488}
+body.customer h1{color:#0f766e}
+body.customer a{color:#0f766e}
+
+/* admin theme (dark) */
+body.admin{background:#0f172a}
+body.admin .card{background:#1e293b;color:#e2e8f0}
+body.admin p.sub,body.admin label{color:#94a3b8}
+body.admin input,body.admin select{background:#0f172a;color:#fff;border-color:#334155}
+body.admin button{background:#f59e0b;color:#0f172a;font-weight:600}
+body.admin button.danger{background:#d64545;color:#fff}
+body.admin a{color:#fbbf24}
+body.admin .err{background:#7f1d1d;color:#fecaca}
+body.admin .ok{background:#14532d;color:#bbf7d0}
+body.admin th,body.admin td{border-bottom-color:#334155}
