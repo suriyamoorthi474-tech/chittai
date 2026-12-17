@@ -1,0 +1,41 @@
+name: Build Windows installer
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python packages
+        run: |
+          if (Test-Path requirements.txt) { pip install -r requirements.txt }
+          pip install flask pandas openpyxl pillow pytesseract opencv-python-headless numpy pypdfium2 pyinstaller
+
+      - name: Get Tesseract (English + Tamil) and put it next to app.py
+        run: |
+          choco install tesseract -y --no-progress
+          Copy-Item "C:\Program Files\Tesseract-OCR" -Destination "Tesseract-OCR" -Recurse
+          Invoke-WebRequest "https://github.com/tesseract-ocr/tessdata_fast/raw/main/tam.traineddata" -OutFile "Tesseract-OCR\tessdata\tam.traineddata"
+
+      - name: Make the code ready for .exe
+        run: python patch_exe.py
+
+      - name: Build the app
+        run: pyinstaller chittai.spec
+
+      - name: Build Setup.exe
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" chittai.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChittaiSetup
+          path: Output/ChittaiSetup.exe
