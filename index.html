@@ -123,6 +123,11 @@
   dialog{border:0;border-top:6px solid var(--brand);padding:20px;width:min(900px,95vw);color:var(--ink)}
   dialog::backdrop{background:rgba(23,32,74,.6)}
   #itemBody input[data-k=name]{min-width:200px}
+  #itemBody input[data-k=gst_rate]{min-width:70px}
+  body:not(.sales) .s-only{display:none}
+  td input[data-k=irn]{min-width:240px}
+  td input[data-k=eway_no]{min-width:130px}
+  td input[data-k=pos]{min-width:80px}
 
   @media (max-width:1100px){.checkgrid{grid-template-columns:1fr}.preview{position:static}}
   @media (max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
@@ -235,6 +240,7 @@
       <button data-view="recon" id="navRecon">GST reconcile</button>
       <button data-view="items">Item reports</button>
       <button data-view="gst">GST report</button>
+      <button data-view="gstr1" id="navG1">GSTR-1 export</button>
       <button data-view="audit">Activity log</button>
       <button data-view="pass">Change password</button>
       <a href="/payables" id="navPay">Payables</a>
@@ -291,6 +297,7 @@
     </section>
 
     <datalist id="yesno"><option>Yes</option><option>No</option></datalist>
+    <datalist id="slabs"><option>0</option><option>5</option><option>12</option><option>18</option><option>28</option></datalist>
     <datalist id="cats"><option>Purchase</option><option>Rent</option><option>Fuel</option><option>Electricity</option><option>Repairs &amp; Maintenance</option><option>Transport</option><option>Salary</option><option>Office Expenses</option><option>Telephone &amp; Internet</option><option>Food &amp; Refreshments</option><option>Professional Fees</option><option>Other</option></datalist>
     <!-- READ -->
     <section id="v-read" hidden>
@@ -343,6 +350,14 @@
         <p class="hint" id="sumNote"></p>
         <div class="scroll"><table><thead id="sumHead"></thead><tbody id="sumBody"></tbody></table></div>
       </div>
+      <div class="card">
+        <h3>GST rate wise &amp; HSN summary</h3>
+        <div class="filters"><label>Month (blank = all) <input type="month" id="hMonth"></label><button class="primary" id="hGo">Show</button></div>
+        <p class="hint" id="hNote"></p>
+        <div class="scroll"><table><thead id="rwHead"></thead><tbody id="rwBody"></tbody></table></div>
+        <h3 style="margin-top:18px">HSN wise</h3>
+        <div class="scroll"><table><thead id="hsHead"></thead><tbody id="hsBody"></tbody></table></div>
+      </div>
     </section>
 
     <!-- PASSWORD -->
@@ -366,6 +381,23 @@
         <div class="card"><h3>Rate wise sales (worked out from bill totals)</h3><div class="scroll"><table><thead id="g2Head"></thead><tbody id="g2Body"></tbody></table></div></div>
         <div class="card"><h3>GSTR-3B: tax to pay</h3><div class="scroll"><table><thead id="g3Head"></thead><tbody id="g3Body"></tbody></table></div>
           <p class="hint">Input tax is taken from your purchase bills, not from GSTR-2B. Run GST reconcile first and fix missing bills. The order in which tax credit is set off is not applied here. Check with your CA before filing.</p></div>
+      </div>
+    </section>
+
+    <!-- GSTR-1 EXPORT (sales) -->
+    <section id="v-gstr1" hidden>
+      <div class="card">
+        <p class="hint">Month-end: pick the month, check the list of things to fix, then download the Excel. For quarterly filers (QRMP) tick the quarter box and pick the first month of the quarter.</p>
+        <div class="filters">
+          <label>Month <input type="month" id="g1Month"></label>
+          <label><input type="checkbox" id="g1Q"> Whole quarter (3 months)</label>
+          <button class="primary" id="g1Go">Check</button>
+          <a class="btn" id="g1Xls" href="#" hidden>⬇️ GSTR-1 Excel</a>
+        </div>
+      </div>
+      <div id="g1Out" hidden>
+        <div class="card"><h3>What will go in GSTR-1</h3><p class="hint" id="g1Note"></p><div class="scroll"><table><thead id="g1cHead"></thead><tbody id="g1cBody"></tbody></table></div></div>
+        <div class="card"><h3>Fix these before filing</h3><p class="hint" id="g1IssNote"></p><div class="scroll"><table><thead id="g1iHead"></thead><tbody id="g1iBody"></tbody></table></div></div>
       </div>
     </section>
 
@@ -420,6 +452,7 @@
   <button data-go="items">📦 Item reports</button>
   <a class="btn" id="moreLedger" href="/ledger">📒 Vendor ledger</a>
   <button data-go="gst">🧾 GST report</button>
+  <button data-go="gstr1" id="moreG1">📑 GSTR-1 export</button>
   <button data-go="audit">📝 Activity log</button>
   <button data-go="pass">🔑 Change password</button>
   <button id="moreKind">Switch to Sales</button>
@@ -434,12 +467,15 @@
 </dialog>
 
 <script>
-const COLS = ["vendor","category","gstin","bill_no","date","cgst","sgst","igst","gst_total","total","transport","lr_no","lr_date","freight","received","received_date"];
+const COLS = ["vendor","category","gstin","bill_no","date","cgst","sgst","igst","gst_total","total","transport","lr_no","lr_date","freight","received","received_date","irn","eway_no","pos"];
 const NUM = new Set(["cgst","sgst","igst","gst_total","total","freight"]);
 const DATES = new Set(["date","lr_date","received_date"]);
-const OPTIONAL = new Set(["transport","lr_no","lr_date","freight","received","received_date"]);
-const LABEL = {vendor:"Vendor",category:"Category",gstin:"GSTIN",bill_no:"Bill no",date:"Date",cgst:"CGST",sgst:"SGST",igst:"IGST",gst_total:"GST total",total:"Total",transport:"Transport",lr_no:"LR no",lr_date:"LR date",freight:"Freight",received:"Received",received_date:"Received date"};
-const TITLES = {home:["Home",""],dash:["Charts","Totals and charts of your saved bills"],read:["Read bill","Upload bill photos or PDFs, check them, then save"],saved:["Saved bills","Search, review and export your bills"],recon:["GST reconcile","Match your bills with GSTR-2B from the GST portal"],items:["Item reports","Compare rates and totals of purchased items"],pass:["Change password","Set a new password for your login"],gst:["GST report","Month-end GSTR-1 and GSTR-3B summary"],audit:["Activity log","Who changed what, and when"]};
+const OPTIONAL = new Set(["transport","lr_no","lr_date","freight","received","received_date","irn","eway_no","pos"]);
+const SONLY = new Set(["irn","eway_no","pos"]);   // shown for sales only
+const S_LABELS = new Set(["IRN","E-way no","Place of supply"]);
+const EWAY_LIMIT = 50000;
+const LABEL = {vendor:"Vendor",category:"Category",gstin:"GSTIN",bill_no:"Bill no",date:"Date",cgst:"CGST",sgst:"SGST",igst:"IGST",gst_total:"GST total",total:"Total",transport:"Transport",lr_no:"LR no",lr_date:"LR date",freight:"Freight",received:"Received",received_date:"Received date",irn:"IRN",eway_no:"E-way no",pos:"Place of supply"};
+const TITLES = {home:["Home",""],dash:["Charts","Totals and charts of your saved bills"],read:["Read bill","Upload bill photos or PDFs, check them, then save"],saved:["Saved bills","Search, review and export your bills"],recon:["GST reconcile","Match your bills with GSTR-2B from the GST portal"],items:["Item reports","Compare rates and totals of purchased items"],pass:["Change password","Set a new password for your login"],gst:["GST report","Month-end GSTR-1 and GSTR-3B summary"],audit:["Activity log","Who changed what, and when"],gstr1:["GSTR-1 export","Sales tables ready for the GST portal (B2B, B2CL, B2CS, credit notes, HSN)"]};
 const $ = id => document.getElementById(id);
 let KIND = "purchase";   // "purchase" or "sales"
 try { KIND = localStorage.getItem("kind") === "sales" ? "sales" : "purchase"; } catch (e) {}
@@ -481,7 +517,7 @@ function findDate(text) {
 /* ---------- generic helpers ---------- */
 function header(target, names, rightFrom = -1) {
   const tr = el("tr");
-  names.forEach((n, i) => { const th = el("th", n); if (rightFrom >= 0 && i >= rightFrom && n) th.className = "r"; tr.append(th); });
+  names.forEach((n, i) => { const th = el("th", n); if (rightFrom >= 0 && i >= rightFrom && n) th.className = "r"; if (S_LABELS.has(n)) th.classList.add("s-only"); tr.append(th); });
   target.replaceChildren(tr);
 }
 
@@ -499,7 +535,8 @@ async function api(url, options) {
 }
 
 /* ---------- item lines ---------- */
-const ICOLS = [["name","Item"],["hsn","HSN"],["qty","Qty"],["unit","Unit"],["rate","Rate"],["amount","Amount"]];
+const ICOLS = [["name","Item"],["hsn","HSN"],["qty","Qty"],["unit","Unit"],["rate","Rate"],["gst_rate","GST %"],["amount","Amount"]];
+const SLABS = ["0","0.1","0.25","1.5","3","5","12","18","28"];
 let itemDone = null;
 
 function itemSum() {
@@ -512,6 +549,7 @@ function itemRow(it = {}) {
   ICOLS.forEach(([k, label]) => {
     const td = el("td"), i = el("input");
     i.dataset.k = k; i.value = it[k] ?? ""; i.setAttribute("aria-label", label);
+    if (k === "gst_rate") i.setAttribute("list", "slabs");
     i.oninput = () => {
       if (k === "qty" || k === "rate") {
         const q = toN(tr.querySelector("[data-k=qty]").value), r = toN(tr.querySelector("[data-k=rate]").value);
@@ -542,6 +580,8 @@ $("itemOk").onclick = async () => {
   const named = list.filter(it => it.name);
   if (list.some(it => !it.name && Object.values(it).some(Boolean))) { $("itemErr").textContent = "Enter the item name"; return; }
   if (named.some(it => ["qty","rate","amount"].some(k => it[k] && !/^[\d,]*\.?\d+$/.test(it[k])))) { $("itemErr").textContent = "Qty, rate and amount must be numbers"; return; }
+  if (named.some(it => it.hsn && !/^\d{2,8}$/.test(it.hsn))) { $("itemErr").textContent = "HSN must be 2 to 8 digits"; return; }
+  if (named.some(it => it.gst_rate && !SLABS.includes(String(parseFloat(it.gst_rate.replace("%", "")))))) { $("itemErr").textContent = "GST % must be 0, 0.1, 0.25, 1.5, 3, 5, 12, 18 or 28"; return; }
   try { await itemDone(named); $("itemDlg").close(); }
   catch (err) { $("itemErr").textContent = err.message; }
 };
@@ -568,6 +608,7 @@ function addRow(file = "", data = {}, text = "", items = []) {
   COLS.forEach(k => {
     const td = el("td"), input = el("input");
     if (NUM.has(k)) td.className = "num";
+    if (SONLY.has(k)) td.classList.add("s-only");
     input.dataset.k = k;
     input.type = DATES.has(k) ? "date" : "text";
     if (k === "category") input.setAttribute("list", "cats");
@@ -634,6 +675,16 @@ function mathProblems(v) {
   return out;
 }
 
+function transportProblems(v) {
+  if (KIND !== "sales") return [];
+  const out = [], eway = String(v.eway_no || "").replace(/\s/g, ""), irn = String(v.irn || "").trim(), pos = String(v.pos || "").trim(), t = toN(v.total);
+  if (eway && !/^\d{12}$/.test(eway)) out.push("E-way bill must be 12 digits");
+  if (irn && !/^[0-9a-fA-F]{64}$/.test(irn)) out.push("IRN must be 64 characters (0-9, a-f)");
+  if (pos && !/^(0[1-9]|[12]\d|3[0-8]|97|99)$/.test(pos)) out.push("Place of supply: 2 digit state code, e.g. 33");
+  if ($("docType").value === "bill" && t && t > EWAY_LIMIT && !eway) out.push(`Above ₹${EWAY_LIMIT.toLocaleString("en-IN")}: e-way bill needed if goods move`);
+  return out;
+}
+
 function refreshStatus() {
   const rows = [...$("editBody").rows];
   const vals = rows.map(tr => Object.fromEntries([...tr.querySelectorAll("input")].map(i => [i.dataset.k, i.value])));
@@ -643,6 +694,7 @@ function refreshStatus() {
     const gp = gstinProblem(v.gstin);
     if (gp) problems.push(["bad", gp]);
     mathProblems(v).forEach(t => problems.push(["bad", t]));
+    transportProblems(v).forEach(t => problems.push(["bad", t]));
     if (v.gstin && v.bill_no) {
       if (EXISTING.some(e => sameBill(e, ids[i]))) problems.push(["dup", "Already saved"]);
       else if (ids.some((o, j) => j !== i && o && sameBill(o, ids[i]))) problems.push(["dup", "Duplicate in this batch"]);
@@ -938,6 +990,7 @@ function startEdit(r, tr) {
     if (k === "received") i.setAttribute("list", "yesno");
     i.value = DATES.has(k) ? (parseDate(r[k]) || "") : (r[k] ?? "");
     if (NUM.has(k)) td.className = "num";
+    if (SONLY.has(k)) td.classList.add("s-only");
     inputs[k] = i; td.append(i); cells.push(td);
   });
   cells.push(el("td", r.saved_at ?? ""), el("td"));
@@ -972,6 +1025,7 @@ function renderSaved() {
     ["id", ...COLS, "saved_at"].forEach(k => {
       const td = el("td", NUM.has(k) && r[k] != null ? money(r[k]) : (r[k] ?? "") + (k === "id" && r.doc === "return" ? " ↩ return" : ""));
       if (NUM.has(k)) td.className = "r";
+      if (SONLY.has(k)) td.classList.add("s-only");
       tr.append(td);
     });
     const itd = el("td"), ib = el("button", "📦");
@@ -1057,12 +1111,26 @@ async function searchRates() {
       [h.qty, true], [h.unit], [h.rate == null ? "-" : money(h.rate), true]]));
   } catch (err) { say("⚠️ " + err.message, true); }
 }
+
+async function loadHsn() {
+  const p = new URLSearchParams({kind: KIND, month: $("hMonth").value});
+  try {
+    const r = await api("/api/items/gst-rate-summary?" + p), h = await api("/api/items/hsn-summary?" + p);
+    fillRows($("rwBody"), r.rows.map(x => [[x.gst_rate == null ? "Rate not filled" : x.gst_rate + "%"], [x.lines, true], [money(x.taxable), true], [money(x.tax), true]]));
+    fillRows($("hsBody"), h.rows.map(x => [[x.hsn || "HSN not filled"], [x.unit], [x.gst_rate == null ? "-" : x.gst_rate + "%"], [x.qty, true], [money(x.taxable), true], [money(x.tax), true]]));
+    const w = [];
+    if (r.missing_rate) w.push(`${r.missing_rate} item line(s) have no GST %`);
+    if (h.missing_hsn) w.push(`${h.missing_hsn} HSN row(s) have no HSN`);
+    $("hNote").textContent = w.length ? "⚠️ " + w.join(" · ") + ". Saved bills la 📦 click panni fill pannunga." : "";
+  } catch (err) { say("⚠️ " + err.message, true); }
+}
+$("hGo").onclick = loadHsn;
 $("rateGo").onclick = searchRates;
 $("rateQ").onkeydown = e => { if (e.key === "Enter") searchRates(); };
 
 /* ---------- navigation ---------- */
 function show(view) {
-  ["home", "dash", "read", "saved", "recon", "items", "pass", "gst", "audit"].forEach(v => $("v-" + v).hidden = v !== view);
+  ["home", "dash", "read", "saved", "recon", "items", "pass", "gst", "gstr1", "audit"].forEach(v => $("v-" + v).hidden = v !== view);
   document.querySelectorAll(".side nav button").forEach(b => b.classList.toggle("on", b.dataset.view === view));
   $("title").textContent = TITLES[view][0];
   $("sub").textContent = TITLES[view][1];
@@ -1071,9 +1139,9 @@ function show(view) {
   $("moreSheet").hidden = true;
   say("");
   if (view === "home") loadHome();
-  else if (view === "items") loadSummary();
+  else if (view === "items") { loadSummary(); loadHsn(); }
   else if (view === "audit") loadAudit();
-  else if (view !== "read" && view !== "pass" && view !== "gst") loadData();
+  else if (view !== "read" && view !== "pass" && view !== "gst" && view !== "gstr1") loadData();
 }
 document.querySelectorAll(".side nav button").forEach(b => b.onclick = () => show(b.dataset.view));
 $("goRead").onclick = () => show("read");
@@ -1164,6 +1232,39 @@ async function loadGst() {
   $("gGo").disabled = false;
 }
 $("gGo").onclick = loadGst;
+
+function g1Params() {
+  const m = $("g1Month").value;
+  if (!m) return null;
+  let to = m;
+  if ($("g1Q").checked) {
+    const [y, mo] = m.split("-").map(Number), d = new Date(y, mo + 1, 1);
+    to = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+  }
+  return new URLSearchParams({month: m, to});
+}
+
+async function loadGstr1() {
+  const p = g1Params();
+  if (!p) return say("⚠️ Choose a month", true);
+  $("g1Go").disabled = true; say("");
+  try {
+    const d = await api("/api/gstr1?" + p);
+    const names = {b2b:"B2B (sales to GST customers)", b2cl:"B2CL (large inter-state, no GSTIN)", b2cs:"B2CS (small sales, no GSTIN)",
+      cdnr:"Credit notes (GST customers)", cdnur:"Credit notes (no GSTIN)", hsn:"HSN summary"};
+    fillRows($("g1cBody"), Object.keys(names).map(k => [[names[k]], [d.counts[k], true]]));
+    $("g1Note").textContent = `Net taxable value: ${money(d.taxable)}` + (d.my_gstin ? "" : " · Your own GSTIN is not set, so place of supply may be guessed.");
+    fillRows($("g1iBody"), d.issues.map(i => [[i["Bill id"], true], [i["Bill no"]], [i["Customer"]], [i["Issue"]]]));
+    $("g1IssNote").textContent = d.issues.length ? `${d.issues.length} thing(s) to check. Fix them in Saved bills (✏️ edit, 📦 items), then Check again.` : "Nothing to check 👍";
+    const any = Object.values(d.counts).some(n => n > 0);
+    $("g1Xls").href = "/api/gstr1/excel?" + p; $("g1Xls").hidden = !any;
+    $("g1Out").hidden = false;
+    if (!any) say("No sales bills in this period", true);
+  } catch (err) { say("⚠️ " + err.message, true); }
+  $("g1Go").disabled = false;
+}
+$("g1Go").onclick = loadGstr1;
+try { $("g1Month").value = new Date().toISOString().slice(0, 7); } catch (e) {}
 
 async function loadAudit() {
   try {
@@ -1271,6 +1372,8 @@ function applyKind() {
   $("navLedger").textContent = s ? "Customer ledger" : "Vendor ledger";
   $("xlsLink").href = "/api/excel?kind=" + KIND;
   $("navRecon").hidden = s;   // GSTR-2B is for purchases only
+  document.body.classList.toggle("sales", s);   // IRN / e-way / place of supply columns
+  $("navG1").hidden = $("moreG1").hidden = !s;   // GSTR-1 is for sales only
   $("homeRecon").hidden = $("moreRecon").hidden = s;
   $("homePay").href = $("tabPay").href = "/payables?kind=" + KIND;
   $("tabPay").lastChild.textContent = s ? "Receipt" : "Payment";
@@ -1293,7 +1396,7 @@ $("kind").onchange = () => {
   $("docType").value = "bill"; $("docHint").hidden = true;
   $("checkCard").hidden = true;
   const cur = document.querySelector(".side nav button.on").dataset.view;
-  show(cur === "recon" && KIND === "sales" ? "home" : cur);
+  show((cur === "recon" && KIND === "sales") || (cur === "gstr1" && KIND !== "sales") ? "home" : cur);
 };
 
 header($("editHead"), ["File", ...COLS.map(k => LABEL[k]), "Items", "Status", ""]);
@@ -1302,13 +1405,18 @@ header($("g1Head"), ["", "Bills", "Taxable value", "CGST", "SGST", "IGST", "GST 
 header($("g2Head"), ["GST rate", "Bills", "Taxable value", "GST"], 1);
 header($("g3Head"), ["", "CGST", "SGST", "IGST", "GST total"], 1);
 header($("auHead"), ["When", "Who", "What", "Details"]);
+header($("g1cHead"), ["Table", "Rows"], 1);
+header($("g1iHead"), ["Bill id", "Bill no", "Customer", "Issue"]);
 header($("rateHead"), ["Date", "Vendor", "Bill no", "Item", "Qty", "Unit", "Rate"]);
 header($("sumHead"), ["Item", "Unit", "Times", "Qty", "Amount", "Lowest rate", "Highest rate"]);
+header($("rwHead"), ["GST rate", "Lines", "Taxable value", "Tax"], 1);
+header($("hsHead"), ["HSN", "Unit", "GST rate", "Qty", "Taxable value", "Tax"], 3);
 header($("itemHead"), [...ICOLS.map(c => c[1]), ""]);
 header($("recHead"), ["Date", "Vendor", "Bill no", "Total"], 3);
 header($("gsHead"), ["Month", "Bills", "CGST", "SGST", "IGST", "GST total", "Total"], 1);
 applyKind();
-show(["dash","read","saved","recon","items","pass","gst","audit"].includes(location.hash.slice(1)) && !(KIND === "sales" && location.hash.slice(1) === "recon") ? location.hash.slice(1) : "home");
+const H = location.hash.slice(1);
+show(["dash","read","saved","recon","items","pass","gst","gstr1","audit"].includes(H) && !(KIND === "sales" && H === "recon") && !(KIND !== "sales" && H === "gstr1") ? H : "home");
 </script>
 </body>
 </html>

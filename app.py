@@ -32,7 +32,8 @@ if os.path.exists(_tess):
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(BASE, "bills.db")
 COLS = ["kind", "doc", "vendor", "category", "gstin", "bill_no", "date", "cgst", "sgst", "igst", "gst_total", "total",
-        "transport", "lr_no", "lr_date", "freight", "received", "received_date"]
+        "transport", "lr_no", "lr_date", "freight", "received", "received_date", "irn", "eway_no", "pos"]
+EWAY_LIMIT = 50000  # goods worth more than this need an e-way bill when moved
 SIGNED = {"cgst", "sgst", "igst", "gst_total", "total"}  # amounts that change sign in a return
 NUM_COLS = {"cgst", "sgst", "igst", "gst_total", "total", "freight"}
 ALLOWED_LANGS = {"eng", "tam", "eng+tam"}  # what the UI may request
@@ -94,7 +95,7 @@ def db():
     if "category" not in {r[1] for r in c.execute("PRAGMA table_info(bills)")}:
         c.execute("ALTER TABLE bills ADD COLUMN category TEXT")  # upgrade old database
     have = {r[1] for r in c.execute("PRAGMA table_info(bills)")}
-    for col in ("transport", "lr_no", "lr_date", "freight", "received", "received_date", "tally_at", "photo", "doc"):
+    for col in ("transport", "lr_no", "lr_date", "freight", "received", "received_date", "tally_at", "photo", "doc", "irn", "eway_no", "pos"):
         if col not in have:  # lorry receipt fields
             c.execute(f"ALTER TABLE bills ADD COLUMN {col} {'REAL' if col == 'freight' else 'TEXT'}")
     if "kind" not in have:
@@ -256,6 +257,26 @@ def validate(row, mine=""):
     if g and not gstin_checksum_ok(g):
         warns.append("GSTIN looks wrong (check digit does not match)")
     warns += state_warnings(g, mine, c, s_, i)
+    warns += transport_warnings(row, total)
+    return warns
+
+
+def transport_warnings(row, total):
+    """E-way bill, IRN and place of supply checks. Only for sales; they never block saving."""
+    if kind_of(row.get("kind")) != "sales":
+        return []
+    warns = []
+    eway = re.sub(r"\s", "", str(row.get("eway_no") or ""))
+    irn = str(row.get("irn") or "").strip()
+    pos = str(row.get("pos") or "").strip()
+    if eway and not re.fullmatch(r"\d{12}", eway):
+        warns.append("E-way bill number must be 12 digits")
+    if irn and not re.fullmatch(r"[0-9a-fA-F]{64}", irn):
+        warns.append("IRN must be 64 characters (0-9, a-f)")
+    if pos and not re.fullmatch(r"(0[1-9]|[1-2]\d|3[0-8]|97|99)", pos):
+        warns.append("Place of supply must be a 2 digit state code, like 33 for Tamil Nadu")
+    if doc_of(row.get("doc")) == "bill" and total and total > EWAY_LIMIT and not eway:
+        warns.append(f"Bill is above Rs {EWAY_LIMIT:,}: an e-way bill is needed if goods are moved")
     return warns
 
 
@@ -440,7 +461,9 @@ def delete_bill(bill_id):
 @app.put("/api/bills/<int:bill_id>")
 def update_bill(bill_id):
     data = request.get_json(silent=True) or {}
-    cols = [k for k in COLS if k not in ("kind", "doc")]  # a bill never changes between purchase and sales
+    cols = [k for k in COLS if k not in ("kind", "doc") and k in data]  # only what the screen sent
+    if not cols:
+        return jsonify(ok=True)
     try:
         vals = [clean(k, data.get(k)) for k in cols]
     except ValueError:
@@ -1026,6 +1049,9 @@ app.register_blueprint(items_blueprint(db))
 
 from gstreport import gst_report_blueprint
 app.register_blueprint(gst_report_blueprint(db))
+
+from gstr1 import gstr1_blueprint
+app.register_blueprint(gstr1_blueprint(db))
 
 from ledger import ledger_blueprint
 app.register_blueprint(ledger_blueprint(db, norm, inject_nav, BASE))
