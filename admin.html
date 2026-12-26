@@ -28,6 +28,7 @@ h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0}
 .stat:nth-child(2) .ic{background:#dcfce7}.stat:nth-child(3) .ic{background:#fef3c7}.stat:nth-child(4) .ic{background:#fce7f3}
 .stat span{display:block;color:var(--muted);font-size:13px}
 .stat b{font-size:22px;line-height:1.2}
+select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text)}
 input{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);min-width:0}
 input:focus{outline:2px solid var(--brand2);outline-offset:1px;background:var(--card)}
 button{font:inherit;font-weight:600;padding:9px 15px;border:0;border-radius:9px;background:var(--brand);color:#fff;cursor:pointer;transition:filter .15s}
@@ -38,7 +39,7 @@ button.red{background:#dc2626}
 button.sm{padding:6px 11px;font-size:13px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 form{margin:0}
-.create{display:grid;grid-template-columns:1.2fr 1fr 1.2fr auto;gap:10px;align-items:start}
+.create{display:grid;grid-template-columns:1.2fr 1fr 1.2fr 1fr auto;gap:10px;align-items:start}
 .pw{display:flex;gap:6px}.pw input{flex:1}
 @media (max-width:820px){.create{grid-template-columns:1fr}}
 .msg{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:10px;margin-bottom:14px;background:var(--bad-bg);color:var(--bad);font-weight:500}
@@ -67,48 +68,52 @@ td input{width:150px;padding:7px 10px}
 <div class="logo"><i>🧾</i> Chittai Admin</div>
 <nav class="nav">
 <a href="/">Bill reader</a>
-<a href="/admin/customers">Customer overview</a>
+<a href="/admin/phone">Phone connect</a>
+<a href="/admin/backup">Backup</a>
+<a href="/admin/customers">User overview</a>
 <form method="post" action="/logout"><button class="ghost sm">Logout</button></form>
 </nav></div></header>
 
 <main>
 <h1>Admin dashboard</h1>
-<p class="sub">Manage customer logins, access and passwords.</p>
+<p class="sub">Manage staff logins, access and passwords.</p>
+{% if backup_error %}<div class="msg"><span>Backup problem. <a href="/admin/backup">Check now</a></span></div>{% endif %}
 
 {% for kind, text in get_flashed_messages(with_categories=true) %}
 <div class="msg {{ kind }}"><span>{{ text }}</span><button type="button" onclick="this.parentNode.remove()" aria-label="Close">×</button></div>{% endfor %}
 
 <div class="stats">
-<div class="stat"><div class="ic">👥</div><div><span>Customers</span><b>{{ customers|length }}</b></div></div>
+<div class="stat"><div class="ic">👥</div><div><span>Users</span><b>{{ customers|length }}</b></div></div>
 <div class="stat"><div class="ic">✅</div><div><span>Active</span><b>{{ customers|selectattr('active')|list|length }}</b></div></div>
-<div class="stat"><div class="ic">🧾</div><div><span>{{ 'Customer bills' if separate else 'Bills (shared)' }}</span><b class="num">{{ bills }}</b></div></div>
-<div class="stat"><div class="ic">₹</div><div><span>{{ 'Customer amount' if separate else 'Amount (shared)' }}</span><b class="num">₹{{ '{:,.2f}'.format(amount) }}</b></div></div>
+<div class="stat"><div class="ic">🧾</div><div><span>{{ 'User bills' if separate else 'Bills (shared)' }}</span><b class="num">{{ bills }}</b></div></div>
+<div class="stat"><div class="ic">₹</div><div><span>{{ 'User amount' if separate else 'Amount (shared)' }}</span><b class="num">₹{{ '{:,.2f}'.format(amount) }}</b></div></div>
 </div>
 
 <section class="card">
-<div class="head"><h2>New customer</h2></div>
+<div class="head"><h2>New user</h2></div>
 <form method="post" action="/admin/create" class="create">
-<input name="name" placeholder="Customer / shop name" maxlength="60">
+<input name="name" placeholder="Staff name" maxlength="60">
 <input name="username" placeholder="Username" required autocomplete="off" pattern="[A-Za-z0-9_.\-]{3,30}" title="3-30 letters, numbers, dot, dash or underscore">
 <div class="pw">
 <input id="newpw" name="password" type="password" placeholder="Password (min 8)" required minlength="8" autocomplete="new-password">
 <button type="button" class="ghost" id="gen" title="Generate a password">🎲</button>
 <button type="button" class="ghost" id="eye" title="Show / hide">👁</button>
 </div>
+<select name="access" aria-label="Role">{% for key, label in roles.items() %}<option value="{{ key }}" {{ 'selected' if key == 'entry' }}>{{ label }}</option>{% endfor %}</select>
 <button>Create login</button>
 </form>
-<p class="note">Passwords are stored hashed and cannot be viewed later. Copy it before creating, then give it to the customer.</p>
+<p class="note">You can see the password you set in the list below. If the user changes it, it is hidden until you set a new one.</p>
 </section>
 
 <section class="card">
 <div class="head">
-<h2>Customers</h2>
-{% if customers %}<input class="search" id="q" type="search" placeholder="Search name or username…" aria-label="Search customers">{% endif %}
+<h2>Users</h2>
+{% if customers %}<input class="search" id="q" type="search" placeholder="Search name or username…" aria-label="Search users">{% endif %}
 </div>
-{% if not customers %}<div class="empty">No customers yet. Create the first one above.</div>{% else %}
+{% if not customers %}<div class="empty">No users yet. Create the first one above.</div>{% else %}
 <div class="scroll"><table id="tbl">
-<thead><tr><th>Customer</th>{% if separate %}<th>Bills</th><th>Amount</th>{% endif %}
-<th>Last login</th><th>Status</th><th>New password</th><th>Actions</th></tr></thead>
+<thead><tr><th>User</th>{% if separate %}<th>Bills</th><th>Amount</th>{% endif %}
+<th>Last login</th><th>Status</th><th>Role</th><th>Password</th><th>New password</th><th>Actions</th></tr></thead>
 <tbody>
 {% for u in customers %}<tr data-s="{{ ((u.name or '') ~ ' ' ~ u.username)|lower }}">
 <td><div class="who"><div class="av">{{ (u.name or u.username)[:1]|upper }}</div>
@@ -116,6 +121,11 @@ td input{width:150px;padding:7px 10px}
 {% if separate %}<td class="num">{{ u.bills }}</td><td class="num">₹{{ '{:,.2f}'.format(u.amount) }}</td>{% endif %}
 <td class="muted">{{ u.last_login or 'Never' }}</td>
 <td>{% if u.active %}<span class="tag">Active</span>{% else %}<span class="tag off">Blocked</span>{% endif %}</td>
+<td><form method="post" action="/admin/{{ u.id }}/access"><select name="access" aria-label="Role of {{ u.username }}" onchange="this.form.submit()">
+{% for key, label in roles.items() %}<option value="{{ key }}" {{ 'selected' if key == u.access }}>{{ label }}</option>{% endfor %}</select></form></td>
+<td>{% if u.shown %}<span data-pw="{{ u.shown }}">••••••••</span>
+<button type="button" class="ghost sm seepw" title="Show / hide password" aria-label="Show or hide password">👁</button>
+{% else %}<span class="muted">Not known</span>{% endif %}</td>
 <td><form method="post" action="/admin/{{ u.id }}/password" class="row" style="flex-wrap:nowrap">
 <input name="password" type="password" placeholder="New password" required minlength="8" autocomplete="new-password">
 <button class="sm">Set</button></form></td>
@@ -126,7 +136,7 @@ td input{width:150px;padding:7px 10px}
 <button class="red sm">Delete</button></form></div></td></tr>{% endfor %}
 </tbody></table>
 <div class="empty" id="none" hidden>No match.</div></div>
-<p class="note">Plan end date, monthly bill limit and backups are in <a href="/admin/customers">Customer overview</a>. A new password or blocking logs the customer out on all devices.</p>
+<p class="note">Plan end date, monthly bill limit and backups are in <a href="/admin/customers">User overview</a>. A new password or blocking logs the customer out on all devices.</p>
 {% endif %}
 </section>
 
@@ -158,6 +168,18 @@ td input{width:150px;padding:7px 10px}
     });
     document.getElementById('none').hidden=shown>0;
   };
+  document.querySelectorAll('.seepw').forEach(function(b){
+    var s=b.previousElementSibling;
+    b.onclick=function(){s.textContent=s.textContent==='••••••••'?s.dataset.pw:'••••••••'};
+  });
+  // show / hide button for every other password box
+  document.querySelectorAll('input[type=password]:not(#newpw)').forEach(function(i){
+    var b=document.createElement('button');
+    b.type='button';b.className='ghost sm';b.textContent='👁';b.title='Show / hide';
+    b.setAttribute('aria-label','Show or hide password');
+    b.onclick=function(){i.type=i.type==='password'?'text':'password'};
+    i.after(b);
+  });
 })();
 </script>
 </body>

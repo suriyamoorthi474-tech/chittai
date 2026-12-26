@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Expenses</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 "Segoe UI",system-ui,sans-serif;background:#e8f1ee;color:#10261f}
+main{max-width:860px;margin:0 auto;padding:16px}
+h1{font-size:24px;margin:8px 0}a{color:#0f5c4a}
+.card{background:#fff;border:1px solid #cfe0da;border-radius:10px;padding:16px;margin-bottom:14px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{display:block;font-size:13px;color:#587068}
+input,select{width:100%;margin-top:3px;padding:10px;font:inherit;border:1.5px solid #cfe0da;border-radius:6px;background:#fff;color:#10261f}
+button{padding:10px 16px;font:600 15px system-ui;border:0;border-radius:6px;background:#0f5c4a;color:#fff;cursor:pointer}
+button.del{background:#c4372b;padding:5px 10px;font-size:13px}
+#msg{min-height:22px;font-weight:600}.bad{color:#c4372b}
+.head{display:flex;gap:10px;align-items:end;justify-content:space-between;flex-wrap:wrap}
+.total{font-size:28px;font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.chips span{background:#f1f8f5;border:1px solid #cfe0da;border-radius:99px;padding:3px 12px;font-size:13px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid #cfe0da;white-space:nowrap}th{font-size:12px;color:#587068}
+</style>
+</head>
+<body>
+<main>
+<p><a href="/">← Bill reader</a></p>
+<h1>Expenses</h1>
+<form class="card" id="f">
+  <div class="form">
+    <label>Date<input type="date" id="date" required></label>
+    <label>Category<select id="category"></select></label>
+    <label>Amount ₹<input type="number" id="amount" min="0.01" step="0.01" inputmode="decimal" required></label>
+    <label>Paid by<select id="mode"></select></label>
+    <label>Note<input id="note" maxlength="200" placeholder="e.g. Kumar salary"></label>
+  </div>
+  <p><button id="add">+ Add expense</button></p>
+  <div id="msg" role="status"></div>
+</form>
+<section class="card">
+  <div class="head">
+    <label>Month<input type="month" id="month"></label>
+    <div><div class="total" id="total">₹0.00</div></div>
+    <button type="button" id="xl">⬇️ Excel</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="scroll"><table><thead><tr><th>Date</th><th>Category</th><th>Amount</th><th>Paid by</th><th>Note</th><th>By</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const money = n => "₹" + n.toLocaleString("en-IN", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const local = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+$("date").value = local;
+$("month").value = local.slice(0, 7);
+const say = (text, bad) => { $("msg").textContent = text; $("msg").className = bad ? "bad" : ""; };
+async function api(url, options) {
+  const r = await fetch(url, options), data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || "Something went wrong");
+  return data;
+}
+function cell(tr, text) { const td = document.createElement("td"); td.textContent = text; tr.append(td); return td; }
+async function load() {
+  const d = await api("/api/expenses?month=" + $("month").value);
+  for (const [id, list] of [["category", d.categories], ["mode", d.modes]])
+    if (!$(id).length) list.forEach(x => $(id).add(new Option(x)));
+  $("total").textContent = money(d.total);
+  $("chips").replaceChildren(...d.by_category.map(([name, sum]) => Object.assign(document.createElement("span"), {textContent: `${name}: ${money(sum)}`})));
+  $("rows").replaceChildren(...d.rows.map(r => {
+    const tr = document.createElement("tr");
+    [r.date.split("-").reverse().join("-"), r.category, money(r.amount), r.mode, r.note, r.who].forEach(v => cell(tr, v));
+    const b = Object.assign(document.createElement("button"), {type: "button", className: "del", textContent: "Delete"});
+    b.onclick = async () => {
+      if (!confirm(`Delete ${r.category} ${money(r.amount)}?`)) return;
+      try { await api("/api/expenses/" + r.id, {method: "DELETE"}); say("Deleted"); await load(); } catch (e) { say(e.message, true); }
+    };
+    cell(tr, "").append(b);
+    return tr;
+  }));
+}
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  $("add").disabled = true;
+  try {
+    await api("/api/expenses", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(
+      Object.fromEntries(["date", "category", "amount", "mode", "note"].map(k => [k, $(k).value])))});
+    $("month").value = $("date").value.slice(0, 7);
+    $("amount").value = $("note").value = "";
+    say("✅ Saved");
+    await load();
+  } catch (err) { say(err.message, true); }
+  $("add").disabled = false;
+};
+$("month").onchange = () => load().catch(e => say(e.message, true));
+$("xl").onclick = async () => {
+  const url = "/api/expenses/excel?month=" + $("month").value, r = await fetch(url);
+  if (!r.ok) return say((await r.json().catch(() => ({}))).error || "Download failed", true);
+  location.href = url;
+};
+load().catch(e => say(e.message, true));
+</script>
+</body>
+</html>

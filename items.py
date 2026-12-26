@@ -21,7 +21,7 @@ UNIT_NAMES = {"no": "nos", "pc": "pcs", "boxes": "box", "cases": "case", "pkts":
               "sets": "set", "ltrs": "ltr", "bundles": "bundle", "bags": "bag", "doz": "dozen",
               "dozens": "dozen", "dozs": "dozen", "mtrs": "mtr", "tins": "tin", "cans": "can",
               "drums": "drum", "cartons": "carton"}
-GST_SLABS = {0.0, 0.1, 0.25, 1.5, 3.0, 5.0, 12.0, 18.0, 28.0}  # the only GST rates that exist
+GST_SLABS = {0.0, 0.1, 0.25, 1.5, 3.0, 5.0, 12.0, 18.0, 28.0, 40.0}  # 12 and 28 stay for old bills  # the only GST rates that exist
 HSN_RE = re.compile(r"\d{2,8}")
 
 
@@ -41,7 +41,7 @@ def rate_of(value):
         return None
     r = num(str(value).replace("%", ""))
     if r not in GST_SLABS:
-        raise ValueError("GST rate must be 0, 0.1, 0.25, 1.5, 3, 5, 12, 18 or 28")
+        raise ValueError("GST rate must be 0, 0.1, 0.25, 1.5, 3, 5, 12, 18, 28 or 40")
     return r
 
 

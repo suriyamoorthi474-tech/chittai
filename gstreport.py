@@ -11,7 +11,7 @@ from flask import Blueprint, jsonify, request, send_file
 
 from parser import GSTIN_RE, find_date
 
-SLABS = [0, 0.25, 3, 5, 12, 18, 28]
+SLABS = [0, 0.25, 3, 5, 12, 18, 28, 40]
 HEADS = ("cgst", "sgst", "igst")
 SUM_KEYS = ("taxable", "cgst", "sgst", "igst", "gst", "total")
 

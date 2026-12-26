@@ -34,12 +34,12 @@ EDITS = {
          'with open(os.path.join(RES, "index.html"), encoding="utf-8") as fh:'),
         ('init_auth(app, BASE)', 'init_auth(app, BASE, RES)'),
         ('ledger_blueprint(db, norm, inject_nav, BASE)', 'ledger_blueprint(db, norm, inject_nav, RES)'),
-        ('    host = os.environ.get("HOST", "127.0.0.1")\n    app.run(host=host, port=5000, debug=host == "127.0.0.1")',
-         '    host = os.environ.get("HOST", "127.0.0.1")\n'
+        ('    host = os.environ.get("HOST", "0.0.0.0")\n    app.run(host=host, port=5000, debug=False)',
+         '    host = os.environ.get("HOST", "0.0.0.0")\n'
          '    if FROZEN:  # .exe: open the browser by itself\n'
          '        import threading, webbrowser\n'
          '        threading.Timer(1.5, lambda: webbrowser.open("http://127.0.0.1:5000")).start()\n'
-         '    app.run(host=host, port=5000, debug=host == "127.0.0.1" and not FROZEN)'),
+         '    app.run(host=host, port=5000, debug=False)'),
     ],
     "payables.py": [
         ('BASE = os.path.dirname(os.path.abspath(__file__))',

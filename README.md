@@ -15,3 +15,9 @@ Browser la open aagum. Bill photo upload -> check -> Save -> Excel download.
 - Clear, straight, good-light photo = better accuracy
 - Handwritten bills ku idhu sariyaa work aagaadhu (printed/typed slips ku mattum)
 - Edhavadhu thappaa vandhaa table la direct ah correct pannalaam
+
+
+## Licence (seller)
+1. Oru thadavai: `python license_tool.py init` -> license_private.pem backup pannunga, license.py commit pannunga, apram build.
+2. Customer app open panna "computer ID" kaattum, adha anuppuvaanga.
+3. `python license_tool.py make <ID> "Shop name" --days 365` -> vara key-a customer ku anuppunga.

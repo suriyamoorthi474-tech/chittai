@@ -7,6 +7,8 @@
 * CUSTOMER_DATA=separate (default) gives each customer private bills; "shared" uses one database.
 * Pages: home.html (login), admin.html (admin dashboard), customers.html (customer overview).
 """
+import base64
+import hashlib
 import os
 import re
 import secrets
@@ -17,6 +19,8 @@ from datetime import date, datetime, timedelta
 from functools import wraps
 from urllib.parse import urlsplit
 
+from backup import backup_problem
+from cryptography.fernet import Fernet, InvalidToken
 from flask import abort, flash, g, jsonify, redirect, render_template_string, request, session
 from markupsafe import escape
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -37,6 +41,8 @@ _load_env(os.path.dirname(os.path.abspath(__file__)))
 
 SEPARATE = os.environ.get("CUSTOMER_DATA", "separate").strip().lower() != "shared"
 MIN_PASSWORD = 8
+# What a user (not the admin) may do. The admin picks one per user.
+ROLES = {"full": "Full access", "accountant": "Accountant (no delete)", "entry": "Entry only", "view": "View only"}
 MAX_TRIES, LOCK_SECONDS = 5, 300
 _BASE = os.path.dirname(os.path.abspath(__file__))
 _fails = {}  # (ip, username) -> (count, time of last failure)
@@ -49,6 +55,40 @@ def _hash(password):
 _DUMMY_HASH = _hash(secrets.token_hex(16))  # same login delay for unknown usernames
 
 
+def _box():
+    """Encrypts the passwords the admin sets, with a key from secret.key (which is not part of the backups)."""
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(("show|" + _secret_key(_BASE)).encode()).digest()))
+
+
+def _seal(password):
+    return "enc:" + _box().encrypt(password.encode()).decode()
+
+
+def _unseal(value):
+    """The password the admin set, or "" when it is not known."""
+    if not value or not value.startswith("enc:"):
+        return ""
+    try:
+        return _box().decrypt(value[4:].encode()).decode()
+    except InvalidToken:
+        return ""
+
+
+def role_allows(access, method, path):
+    """May a user with this access make this request? Checked on the server for every request."""
+    if access == "full" or path in ("/logout", "/api/account/password"):
+        return True
+    if access not in ROLES or path in ("/api/backup", "/api/restore"):
+        return False
+    if method in ("GET", "HEAD", "OPTIONS"):
+        return access == "accountant" or path != "/api/tally"  # a Tally export marks the bills as exported
+    if access == "accountant":
+        return not (method == "DELETE" and re.fullmatch(r"/api/(bills|expenses)/\d+", path)) and path != "/api/my-gstin"
+    if access == "entry":  # read a bill, check it, save it with its photo
+        return method == "POST" and bool(re.fullmatch(r"/api/(read|read-bulk|check|save|expenses|bills/\d+/photo)", path))
+    return False
+
+
 def _users():
     c = sqlite3.connect(os.path.join(_BASE, "users.db"))
     c.row_factory = sqlite3.Row
@@ -58,6 +98,8 @@ def _users():
         created_at TEXT, last_login TEXT)""")
     if "visible" not in {r[1] for r in c.execute("PRAGMA table_info(accounts)")}:
         c.execute("ALTER TABLE accounts ADD COLUMN visible TEXT")
+    if "access" not in {r[1] for r in c.execute("PRAGMA table_info(accounts)")}:
+        c.execute("ALTER TABLE accounts ADD COLUMN access TEXT NOT NULL DEFAULT 'full'")  # existing users keep everything
     c.execute("CREATE TABLE IF NOT EXISTS plans(user_id INTEGER PRIMARY KEY, expires TEXT, bill_limit INTEGER)")
     return c
 
@@ -117,6 +159,7 @@ def _create(c, username, name, password, role):
     cur = c.execute("INSERT INTO accounts(username,name,password,role,created_at) VALUES(?,?,?,?,?)",
                     (username, name, _hash(password), role, _now()))
     if role == "customer":
+        c.execute("UPDATE accounts SET visible=? WHERE id=?", (_seal(password), cur.lastrowid))
         _set_aside(cur.lastrowid, f"leftover_{cur.lastrowid}")
     return cur.lastrowid
 
@@ -165,7 +208,8 @@ def admin_if_shared(view):
 
 
 def inject_nav(html, user):
-    link = ('<a href="/admin/customers" style="color:#fff">Customers</a><a href="/admin" style="color:#fff">Admin dashboard</a>'
+    link = '<a href="/expenses" style="color:#fff">Expenses</a>'
+    link += ('<a href="/admin/customers" style="color:#fff">Users</a><a href="/admin" style="color:#fff">Admin dashboard</a>'
             if user["role"] == "admin" else "")
     left = user.get("days_left")
     if user["role"] == "customer" and left is not None and left <= 7:
@@ -173,7 +217,8 @@ def inject_nav(html, user):
         link = f'<b style="color:#ffd84d">{note}</b>' + link
     bar = ('<div style="display:flex;gap:16px;justify-content:flex-end;align-items:center;flex-wrap:wrap;'
            'padding:8px 16px;background:#1f2937;color:#fff;font:14px system-ui,sans-serif">'
-           f'<span style="margin-right:auto">{escape(user["name"] or user["username"])}</span>{link}'
+           f'<span style="margin-right:auto">{escape(user["name"] or user["username"])}'
+           f'{" - " + ROLES[user["access"]] if user["role"] == "customer" and user.get("access") in ROLES and user["access"] != "full" else ""}</span>{link}'
            '<form method="post" action="/logout" style="margin:0"><button>Logout</button></form></div>')
     out, found = re.subn(r"<body[^>]*>", lambda m: m.group(0) + bar, html, count=1, flags=re.I)
     return out if found else bar + html
@@ -241,7 +286,7 @@ def init_auth(app, base):
     app.secret_key = _secret_key(base)
     _sync_admin()
     with closing(_users()) as c, c:
-        c.execute("UPDATE accounts SET visible=NULL")  # earlier versions kept customer passwords readable; remove them
+        c.execute("UPDATE accounts SET visible=NULL WHERE visible NOT LIKE 'enc:%'")  # remove old plain text copies
     app.config.update(SESSION_COOKIE_NAME="billreader_session", SESSION_COOKIE_HTTPONLY=True,
                       SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=timedelta(hours=12))
 
@@ -271,13 +316,16 @@ def init_auth(app, base):
                 return jsonify(error="Please log in again"), 401
             return redirect("/login")
         if (request.path == "/admin" or request.path.startswith("/admin/")) and g.user["role"] != "admin":
-            return (f"<p>You are logged in as <b>{escape(g.user['username'])}</b> (customer). "
+            return (f"<p>You are logged in as <b>{escape(g.user['username'])}</b> (user). "
                     "Only the admin can open this page.</p>"
                     '<form method="post" action="/logout"><button>Logout and login as admin</button></form>'), 403
         if (g.user["role"] == "customer" and g.user.get("expired") and request.method not in ("GET", "HEAD", "OPTIONS")
                 and request.path not in ("/logout", "/api/account/password")):
             return jsonify(error=f"Your plan ended on {g.user['expires']}. You can still view and download your data. "
                                  "Ask the admin to renew."), 403
+        if g.user["role"] == "customer" and not role_allows(g.user["access"], request.method, request.path):
+            message = f"Your login is '{ROLES.get(g.user['access'], 'limited')}'. Ask the admin for this."
+            return (jsonify(error=message), 403) if request.path.startswith("/api/") else (message, 403)
         return None
 
     @app.route("/setup", methods=["GET", "POST"])
@@ -399,6 +447,8 @@ def init_auth(app, base):
         with closing(_users()) as c:
             customers = [dict(r) for r in c.execute(
                 "SELECT * FROM accounts WHERE role='customer' ORDER BY username")]
+        for u in customers:
+            u["shown"] = _unseal(u["visible"])
         if SEPARATE:
             for u in customers:
                 u["bills"], u["amount"] = _bill_stats(_data_file(u["id"]))
@@ -406,7 +456,7 @@ def init_auth(app, base):
             amount = sum(u["amount"] for u in customers)
         else:
             bills, amount = _bill_stats(os.path.join(_BASE, "bills.db"))
-        html = _page("admin.html", customers=customers, bills=bills, amount=amount, separate=SEPARATE)
+        html = _page("admin.html", backup_error=backup_problem(_BASE), roles=ROLES, customers=customers, bills=bills, amount=amount, separate=SEPARATE)
         return html, {"Cache-Control": "no-store"}
 
     @app.post("/admin/create")
@@ -417,7 +467,9 @@ def init_auth(app, base):
         if not error:
             try:
                 with closing(_users()) as c, c:
-                    _create(c, username, request.form.get("name", "").strip()[:60], password, "customer")
+                    uid = _create(c, username, request.form.get("name", "").strip()[:60], password, "customer")
+                    access = request.form.get("access")
+                    c.execute("UPDATE accounts SET access=? WHERE id=?", (access if access in ROLES else "entry", uid))
             except sqlite3.IntegrityError:
                 error = "That username is already used"
         flash(error or f"Login created for {username}. Give them the username and password.",
@@ -438,11 +490,22 @@ def init_auth(app, base):
             if len(password) < MIN_PASSWORD:
                 flash(f"Password must be at least {MIN_PASSWORD} characters")
             else:
-                c.execute("UPDATE accounts SET password=?, visible=NULL, version=version+1 WHERE id=?",
-                          (_hash(password), user_id))
+                c.execute("UPDATE accounts SET password=?, visible=?, version=version+1 WHERE id=?",
+                          (_hash(password), _seal(password), user_id))
                 for key in [k for k in _fails if k[1] == u["username"].lower()]:
                     del _fails[key]
                 flash(f"New password set for {u['username']}", "ok")
+        return redirect("/admin")
+
+    @app.post("/admin/<int:user_id>/access")
+    def admin_access(user_id):
+        access = request.form.get("access")
+        if access not in ROLES:
+            abort(400)
+        with closing(_users()) as c, c:
+            u = customer(c, user_id)
+            c.execute("UPDATE accounts SET access=? WHERE id=?", (access, user_id))
+        flash(f"{u['username']} is now: {ROLES[access]}", "ok")
         return redirect("/admin")
 
     @app.post("/admin/<int:user_id>/toggle")

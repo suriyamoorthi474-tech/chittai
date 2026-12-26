@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Customer overview</title>
+<title>User overview</title>
 <style>
 :root{--bg:#f4f6fb;--card:#fff;--line:#e8ebf2;--text:#0f172a;--muted:#64748b;--brand:#4f46e5;--brand2:#6366f1;
 --ok-bg:#dcfce7;--ok:#166534;--bad-bg:#fee2e2;--bad:#991b1b;--warn-bg:#fef3c7;--warn:#92400e;--shadow:0 1px 2px rgba(15,23,42,.05),0 4px 16px rgba(15,23,42,.04)}
@@ -69,33 +69,33 @@ td input[type=date]{width:150px}td input[type=number]{width:105px}
 <div class="logo"><i>🧾</i> Chittai Admin</div>
 <nav class="nav">
 <a href="/admin">Admin dashboard</a>
-<a href="/admin/customers" class="on">Customer overview</a>
+<a href="/admin/customers" class="on">User overview</a>
 <a href="/">Bill reader</a>
 <form method="post" action="/logout"><button class="sm" style="background:transparent;color:inherit;border:1px solid var(--line)">Logout</button></form>
 </nav></div></header>
 
 <main>
-<h1>Customer overview</h1>
-<p class="sub">Usage, plan dates, bill limits and backups for every customer.</p>
+<h1>User overview</h1>
+<p class="sub">Usage, plan dates, bill limits and backups for every user.</p>
 
 {% for kind, text in get_flashed_messages(with_categories=true) %}
 <div class="msg {{ kind }}"><span>{{ text }}</span><button type="button" onclick="this.parentNode.remove()" aria-label="Close">×</button></div>{% endfor %}
-{% if not separate %}<div class="info">Shared data mode: usage per customer is not available.</div>{% endif %}
+{% if not separate %}<div class="info">Shared data mode: usage per user is not available.</div>{% endif %}
 
 <div class="stats">
-<div class="stat"><div class="ic">👥</div><div><span>Customers</span><b>{{ rows|length }}</b></div></div>
+<div class="stat"><div class="ic">👥</div><div><span>Users</span><b>{{ rows|length }}</b></div></div>
 <div class="stat"><div class="ic">🧾</div><div><span>Bills saved this month</span><b class="num">{{ month_total }}</b></div></div>
 <div class="stat"><div class="ic">⛔</div><div><span>Blocked or plan ended</span><b>{{ off }}</b></div></div>
 </div>
 
 <section class="card">
 <div class="head">
-<h2>All customers</h2>
-{% if rows %}<input class="search" id="q" type="search" placeholder="Search name or username…" aria-label="Search customers">{% endif %}
+<h2>All users</h2>
+{% if rows %}<input class="search" id="q" type="search" placeholder="Search name or username…" aria-label="Search users">{% endif %}
 </div>
-{% if not rows %}<div class="empty">No customers yet. <a href="/admin">Create the first one</a>.</div>{% else %}
+{% if not rows %}<div class="empty">No users yet. <a href="/admin">Create the first one</a>.</div>{% else %}
 <div class="scroll"><table id="tbl">
-<thead><tr><th>Customer</th><th>Status</th><th>Total bills</th><th>This month</th><th>Last bill</th><th>Last login</th>
+<thead><tr><th>User</th><th>Status</th><th>Total bills</th><th>This month</th><th>Last bill</th><th>Last login</th>
 <th>Plan end date</th><th>Bills / month</th><th></th><th>Backup</th></tr></thead>
 <tbody>
 {% for u in rows %}<tr data-s="{{ ((u.name or '') ~ ' ' ~ u.username)|lower }}">
@@ -115,7 +115,7 @@ td input[type=date]{width:150px}td input[type=number]{width:105px}
 <td><a class="dl" href="/admin/{{ u.id }}/backup">⬇ Download</a></td></tr>{% endfor %}
 </tbody></table>
 <div class="empty" id="none" hidden>No match.</div></div>
-<p class="note">Empty plan end date = no end. After the end date the customer can view and download, but cannot save or change anything. Empty bill limit = unlimited.</p>
+<p class="note">Empty plan end date = no end. After the end date the user can view and download, but cannot save or change anything. Empty bill limit = unlimited.</p>
 {% endif %}
 </section>
 </main>

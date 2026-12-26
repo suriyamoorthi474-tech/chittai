@@ -39,6 +39,12 @@
   dl div:last-child{border:0}
   dt{font:700 17px var(--head);color:var(--brand)}
   dd{margin:0}
+  .wa{display:inline-block;background:#1f8f4e;color:#fff;font:700 17px var(--head);text-decoration:none;padding:12px 22px;border-radius:99px}
+  .wa:hover{background:#17743f}
+  .help{background:#fff;border:1px solid var(--line);padding:22px}
+  .help p{margin:0 0 14px}
+  .slip small a{color:var(--brand);font-weight:700}
+  footer a{color:inherit;font-weight:700}
   footer{padding:40px 0;color:var(--muted);font-size:14px}
   @media (max-width:820px){
     .hero{grid-template-columns:minmax(0,1fr);gap:28px;margin-top:28px}
@@ -66,6 +72,7 @@
           <button>Log in</button>
         </form>
         <small>No account? Ask the admin for a username and password.</small>
+        <small>Need help? <a href="https://wa.me/916383750156?text=Vanakkam%2C%20Chittai%20app%20help%20venum" target="_blank" rel="noopener">WhatsApp 63837 50156</a></small>
       </div>
     </div>
   </div>
@@ -87,10 +94,26 @@
       <div><dt>Payables and receivables</dt><dd>Who to pay, who owes you, and by when. Ledger for every vendor and customer.</dd></div>
       <div><dt>Item reports</dt><dd>Compare the rates you paid for the same item.</dd></div>
       <div><dt>Bill search</dt><dd>Find bills by vendor, bill number or date, and open the original photo.</dd></div>
-      <div><dt>Daily backup</dt><dd>A copy of your data is made automatically while the app is running.</dd></div>
+      <div><dt>Expense entry</dt><dd>Note spending that has no bill, such as salary, rent and petrol, with monthly totals.</dd></div>
+      <div><dt>Staff logins</dt><dd>Give each person their own login, and choose whether they can only view, enter bills or do the accounts.</dd></div>
+      <div><dt>Use from your phone</dt><dd>Scan a QR code on the same WiFi and photograph bills straight from the phone.</dd></div>
+      <div><dt>Daily backup</dt><dd>A copy of your data is made automatically while the app is running, also to a pendrive or Google Drive folder if you choose one.</dd></div>
     </dl>
   </section>
+  <section>
+    <h2>Good to know</h2>
+    <dl>
+      <div><dt>Works without internet</dt><dd>Bills are read on your own computer. Internet is needed only for things like WhatsApp messages or cloud backup.</dd></div>
+      <div><dt>Your data stays with you</dt><dd>Bills are saved on your main computer, not on our server.</dd></div>
+      <div><dt>Best photo results</dt><dd>Keep the bill flat, in good light, with the whole bill in the picture. Handwritten bills may not be read correctly.</dd></div>
+    </dl>
+  </section>
+  <section class="help" id="help">
+    <h2>Help and support</h2>
+    <p>Problem with login, licence or reading a bill? Message us on WhatsApp with a screenshot. Never send your password.</p>
+    <a class="wa" href="https://wa.me/916383750156?text=Vanakkam%2C%20Chittai%20app%20help%20venum" target="_blank" rel="noopener">💬 WhatsApp 63837 50156</a>
+  </section>
 </main>
-<footer class="wrap">Chittai. Bills are read with Tesseract OCR, so please check each one before saving.</footer>
+<footer class="wrap">Chittai. Bills are read with Tesseract OCR, so please check each one before saving.<br>Help: <a href="https://wa.me/916383750156?text=Vanakkam%2C%20Chittai%20app%20help%20venum" target="_blank" rel="noopener">WhatsApp 63837 50156</a></footer>
 </body>
 </html>

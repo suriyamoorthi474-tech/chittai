@@ -4,3 +4,10 @@ __pycache__/
 *.pyc
 *.db
 backups/
+license_private.pem
+license.key
+license.state
+phone_access.on
+backup_settings.json
+backup_status.json
+seller_clients.db

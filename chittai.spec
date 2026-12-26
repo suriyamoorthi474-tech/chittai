@@ -10,7 +10,7 @@ for pkg in ("pypdfium2", "openpyxl", "pytesseract"):
     d, b, h = collect_all(pkg)
     datas += d; binaries += b; hidden += h
 
-datas += [(f, ".") for f in ("index.html", "home.html", "admin.html", "customers.html", "ledger.html", "payables.html")]
+datas += [(f, ".") for f in ("index.html", "home.html", "admin.html", "customers.html", "ledger.html", "payables.html", "expenses.html")]
 datas += [("Tesseract-OCR", "Tesseract-OCR")]
 
 a = Analysis(["app.py"], pathex=["."], datas=datas, binaries=binaries, hiddenimports=hidden)

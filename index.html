@@ -107,6 +107,8 @@
   .drop.over,.drop:hover{background:var(--warn)}
   .drop big{display:block;font-size:36px}
   .drop span{color:var(--muted)}
+  #camBtn{display:none;width:100%;margin-top:12px;padding:16px;font-size:18px}
+  @media (pointer:coarse){#camBtn{display:block}}
   .actions{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}
   .hint{color:var(--muted);font-size:13px;margin:0 0 10px}
   .hint i{display:inline-block;width:12px;height:12px;background:var(--warn);border:1px solid var(--warn-line);vertical-align:-1px}
@@ -245,6 +247,7 @@
       <button data-view="pass">Change password</button>
       <a href="/payables" id="navPay">Payables</a>
       <a href="/ledger" id="navLedger">Vendor ledger</a>
+      <a href="/expenses">Expenses</a>
     </nav>
     <div class="side-foot">Free OCR · Tesseract<br>No AI API</div>
   </aside>
@@ -297,7 +300,7 @@
     </section>
 
     <datalist id="yesno"><option>Yes</option><option>No</option></datalist>
-    <datalist id="slabs"><option>0</option><option>5</option><option>12</option><option>18</option><option>28</option></datalist>
+    <datalist id="slabs"><option>0</option><option>5</option><option>12</option><option>18</option><option>40</option><option>12</option><option>28</option></datalist>
     <datalist id="cats"><option>Purchase</option><option>Rent</option><option>Fuel</option><option>Electricity</option><option>Repairs &amp; Maintenance</option><option>Transport</option><option>Salary</option><option>Office Expenses</option><option>Telephone &amp; Internet</option><option>Food &amp; Refreshments</option><option>Professional Fees</option><option>Other</option></datalist>
     <!-- READ -->
     <section id="v-read" hidden>
@@ -310,6 +313,8 @@
           <b>Click to choose bills</b> <span>or drag &amp; drop here (jpg / png / pdf)</span>
         </label>
         <input type="file" id="files" accept=".jpg,.jpeg,.png,.pdf" multiple hidden>
+        <button type="button" id="camBtn" class="primary">📷 Take photo</button>
+        <input type="file" id="camera" accept="image/*" capture="environment" hidden>
       </div>
       <div class="card" id="checkCard" hidden>
         <h3>Check &amp; correct</h3>
@@ -451,6 +456,7 @@
   <button data-go="recon" id="moreRecon">🔍 GST reconcile</button>
   <button data-go="items">📦 Item reports</button>
   <a class="btn" id="moreLedger" href="/ledger">📒 Vendor ledger</a>
+  <a class="btn" href="/expenses">💸 Expenses</a>
   <button data-go="gst">🧾 GST report</button>
   <button data-go="gstr1" id="moreG1">📑 GSTR-1 export</button>
   <button data-go="audit">📝 Activity log</button>
@@ -536,7 +542,7 @@ async function api(url, options) {
 
 /* ---------- item lines ---------- */
 const ICOLS = [["name","Item"],["hsn","HSN"],["qty","Qty"],["unit","Unit"],["rate","Rate"],["gst_rate","GST %"],["amount","Amount"]];
-const SLABS = ["0","0.1","0.25","1.5","3","5","12","18","28"];
+const SLABS = ["0","0.1","0.25","1.5","3","5","12","18","28","40"];
 let itemDone = null;
 
 function itemSum() {
@@ -581,7 +587,7 @@ $("itemOk").onclick = async () => {
   if (list.some(it => !it.name && Object.values(it).some(Boolean))) { $("itemErr").textContent = "Enter the item name"; return; }
   if (named.some(it => ["qty","rate","amount"].some(k => it[k] && !/^[\d,]*\.?\d+$/.test(it[k])))) { $("itemErr").textContent = "Qty, rate and amount must be numbers"; return; }
   if (named.some(it => it.hsn && !/^\d{2,8}$/.test(it.hsn))) { $("itemErr").textContent = "HSN must be 2 to 8 digits"; return; }
-  if (named.some(it => it.gst_rate && !SLABS.includes(String(parseFloat(it.gst_rate.replace("%", "")))))) { $("itemErr").textContent = "GST % must be 0, 0.1, 0.25, 1.5, 3, 5, 12, 18 or 28"; return; }
+  if (named.some(it => it.gst_rate && !SLABS.includes(String(parseFloat(it.gst_rate.replace("%", "")))))) { $("itemErr").textContent = "GST % must be 0, 0.1, 0.25, 1.5, 3, 5, 12, 18, 28 or 40"; return; }
   try { await itemDone(named); $("itemDlg").close(); }
   catch (err) { $("itemErr").textContent = err.message; }
 };
@@ -707,16 +713,18 @@ function refreshStatus() {
   });
 }
 
-async function readFiles(files) {
+async function readFiles(files, keep) {   // keep = add to the rows already waiting to be saved
   files = [...files];
   if (!files.length) return;
   await loadExisting();
-  Object.values(PREVIEWS).forEach(u => URL.revokeObjectURL(u));
-  for (const k in PREVIEWS) delete PREVIEWS[k];
-  $("editBody").replaceChildren();
-  $("debug").replaceChildren();
-  $("checkCard").hidden = true;
-  $("files").disabled = $("save").disabled = true;
+  if (!keep) {
+    Object.values(PREVIEWS).forEach(u => URL.revokeObjectURL(u));
+    for (const k in PREVIEWS) delete PREVIEWS[k];
+    $("editBody").replaceChildren();
+    $("debug").replaceChildren();
+    $("checkCard").hidden = true;
+  }
+  $("files").disabled = $("camBtn").disabled = $("save").disabled = true;
   const failed = [];
   let noTam = false, learnedN = 0;
   for (const [i, f] of files.entries()) {
@@ -740,7 +748,7 @@ async function readFiles(files) {
   }
   const first = $("editBody").rows[0];
   if (first) showPreview(first);
-  $("files").disabled = $("save").disabled = false;
+  $("files").disabled = $("camBtn").disabled = $("save").disabled = false;
   $("files").value = "";
   failed.length ? say("⚠️ " + failed.join(" | "), true)
     : noTam ? say("⚠️ Tamil language data is not installed in Tesseract, so English was used.", true)
@@ -748,6 +756,23 @@ async function readFiles(files) {
 }
 
 $("files").onchange = e => readFiles(e.target.files);
+$("camBtn").onclick = () => $("camera").click();
+$("camera").onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return say("⚠️ The camera did not give a photo. Try again.", true);
+  say(`Photo received (${Math.round(f.size / 1024)} KB)...`);
+  try {
+    // copy the photo into memory before the box is cleared; phones may call every photo "image.jpg", so rename it
+    const data = await f.arrayBuffer();
+    if (!data.byteLength) throw new Error("the photo is empty");
+    const photo = new File([data], `photo_${Date.now()}.jpg`, {type: f.type || "image/jpeg"});
+    e.target.value = "";
+    await readFiles([photo], !$("checkCard").hidden);
+  } catch (err) {
+    e.target.value = "";
+    say("⚠️ Camera photo failed: " + err.message, true);
+  }
+};
 try { $("lang").value = localStorage.getItem("lang") || "eng"; } catch (e) {}
 $("lang").onchange = () => { try { localStorage.setItem("lang", $("lang").value); } catch (e) {} };
 

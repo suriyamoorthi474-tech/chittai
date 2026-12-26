@@ -20,7 +20,10 @@ from ocr import read_text, pick_lang
 from parser import GSTIN_RE, find_date, parse_bill
 from items import num as item_num, parse_items, init_items, save_items, items_blueprint
 from auth import init_auth, admin_if_shared, inject_nav, SEPARATE
-from backup import start_auto_backup
+from backup import register_backup_page, start_auto_backup
+from license import init_license
+from phone import init_phone
+from theme import init_theme
 
 import pytesseract
 
@@ -41,7 +44,11 @@ KIND_WHERE = "COALESCE(kind,'purchase')=?"
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024  # 25 MB per upload
+init_theme(app)  # same look on every page
+init_license(app, BASE)  # licence key check, runs before login
+init_phone(app, BASE)  # other devices only when the admin allows it
 init_auth(app, BASE)  # login for every page and API; admin pages at /admin
+register_backup_page(app, BASE)
 start_auto_backup(BASE)  # daily copy of all databases
 
 
@@ -1053,11 +1060,13 @@ app.register_blueprint(gst_report_blueprint(db))
 from gstr1 import gstr1_blueprint
 app.register_blueprint(gstr1_blueprint(db))
 
+from expenses import expenses_blueprint
+app.register_blueprint(expenses_blueprint(db))
+
 from ledger import ledger_blueprint
 app.register_blueprint(ledger_blueprint(db, norm, inject_nav, BASE))
 
 if __name__ == "__main__":
-    # Set HOST=0.0.0.0 to let other devices on the same WiFi open the app.
-    # Debug mode is only safe on this computer, so it is switched off when shared.
-    host = os.environ.get("HOST", "127.0.0.1")
-    app.run(host=host, port=5000, debug=host == "127.0.0.1")
+    # Listens on the network; phone.py refuses other devices until the admin turns phone access on.
+    host = os.environ.get("HOST", "0.0.0.0")
+    app.run(host=host, port=5000, debug=False)
