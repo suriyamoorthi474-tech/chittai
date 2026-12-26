@@ -9,7 +9,8 @@ DefaultGroupName=Chittai
 OutputBaseFilename=ChittaiSetup
 Compression=lzma2
 SolidCompression=yes
-PrivilegesRequired=lowest
+; admin is needed to add the firewall rule for phone access
+PrivilegesRequired=admin
 DisableProgramGroupPage=yes
 
 [Files]
@@ -20,4 +21,10 @@ Name: "{group}\Chittai"; Filename: "{app}\Chittai.exe"
 Name: "{autodesktop}\Chittai"; Filename: "{app}\Chittai.exe"
 
 [Run]
+; remove older rules for this exe (a "block" rule would win over "allow"), then allow port 5000 on private networks
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=all program=""{app}\Chittai.exe"""; Flags: runhidden
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Chittai"" dir=in action=allow program=""{app}\Chittai.exe"" protocol=TCP localport=5000 profile=private"; Flags: runhidden
 Filename: "{app}\Chittai.exe"; Description: "Open Chittai now"; Flags: postinstall nowait skipifsilent
+
+[UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Chittai"" program=""{app}\Chittai.exe"""; Flags: runhidden; RunOnceId: "ChittaiFirewall"
