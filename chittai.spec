@@ -15,5 +15,5 @@ datas += [("Tesseract-OCR", "Tesseract-OCR")]
 
 a = Analysis(["app.py"], pathex=["."], datas=datas, binaries=binaries, hiddenimports=hidden)
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Chittai", console=False)
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Chittai", console=False, icon="app.ico")
 coll = COLLECT(exe, a.binaries, a.datas, name="Chittai")

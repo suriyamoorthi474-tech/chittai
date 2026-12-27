@@ -12,6 +12,8 @@ SolidCompression=yes
 ; admin is needed to add the firewall rule for phone access
 PrivilegesRequired=admin
 DisableProgramGroupPage=yes
+SetupIconFile=app.ico
+UninstallDisplayIcon={app}\Chittai.exe
 
 [Files]
 Source: "dist\Chittai\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
